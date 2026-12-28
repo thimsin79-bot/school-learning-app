@@ -332,3 +332,21 @@ begin
   end loop;
 end;
 $$;
+
+-- The signed-in user's profile for the app (id, name, role). Used by GET /me.
+-- Security definer: reads neon_auth."user", which app_api cannot read directly.
+create or replace function public.current_app_profile()
+returns table (id uuid, name text, role text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select u.id, u.name, u.role
+  from neon_auth."user" u
+  where u.id = public.current_app_user()
+    and u.role in ('admin', 'teacher', 'parent', 'student')
+    and not coalesce(u.banned, false);
+$$;
+
+grant execute on function public.current_app_profile() to app_api;

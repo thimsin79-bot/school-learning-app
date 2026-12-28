@@ -11,6 +11,9 @@
   },
   "dependencies": {
     "@neon/auth": "^0.10.0",
+    "@neon/config": "^1.20.0",
+    "@neon/functions": "^0.12.1",
+    "jose": "^6.3.1",
     "pg": "^8.23.1"
   }
 }
