@@ -12,3 +12,4 @@ package-lock.json
 .vercelignore
 functions
 neon.ts
+scripts
