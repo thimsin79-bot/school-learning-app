@@ -11,7 +11,9 @@ const VERSION = `to_char(s.updated_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:
 
 // This year's classes of the signed-in teacher, with the subjects they may see.
 const scoreClasses = (db) => many(db, `
-  select c.id, c.name, exists (select 1 from public.result_periods r where r.class_id = c.id and r.status = 'published')
+  select c.id, c.name, c.level_id, c.track_id, l.name_km as level_km, l.name_en as level_en,
+    t.code as track_code, t.name_km as track_km, t.name_en as track_en,
+    st.code as stage_code, st.name_km as stage_km, st.name_en as stage_en, exists (select 1 from public.result_periods r where r.class_id = c.id and r.status = 'published')
       or public.can_view_averages(c.id) as has_results,
     coalesce((select json_agg(json_build_object('id', t.id, 'semester', t.semester, 'test_months', t.test_months,
                 'start_date', t.start_date::text, 'end_date', t.end_date::text) order by t.semester)
@@ -29,6 +31,8 @@ const scoreClasses = (db) => many(db, `
   from public.classes c
   join public.academic_years y on y.id = c.academic_year_id and y.is_current
   join public.levels l on l.id = c.level_id
+  join public.stages st on st.id = l.stage_id
+  join public.tracks t on t.id = c.track_id
   where public.is_admin() or public.is_teacher_of_class(c.id)
   order by l.sort_order, c.name`);
 

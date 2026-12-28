@@ -18,6 +18,13 @@ export async function load() {
   if (!students.some((s) => s.class_id === filter)) filter = 'all';
   if (!own.length) { adding = false; wide = false; }
 }
+// Used by the main menu.
+export function showClass(id) {
+  filter = id;
+  search = '';
+  selected = null;
+  adding = false;
+}
 export function enter() { wide = false; }
 
 // Add a student, or change the names, sex and birth date. The code and the

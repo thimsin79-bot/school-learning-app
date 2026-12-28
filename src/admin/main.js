@@ -14,5 +14,6 @@ import * as years from './years.js';
 await start({
   role: 'admin',
   pages: { home, students, classes, subjects, lessons, scores, attendance, results, years, accounts },
+  menu: home,
   loadSetup: () => apiGet('/setup'),
 });

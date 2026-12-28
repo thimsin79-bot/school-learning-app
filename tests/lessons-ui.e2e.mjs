@@ -130,6 +130,7 @@ try {
 
   // Teacher writes a draft
   await calm(teacher);
+  await teacher.evaluate(() => { location.hash = 'lessons'; });
   await teacher.waitForSelector('#lesson-subject');
   const choices = await teacher.$$eval('#lesson-level option, #lesson-subject option', (l) => l.map((o) => o.textContent));
   check('teacher: only their own level and subject', choices.join() === 'ថ្នាក់ទី១,គណិតវិទ្យា', choices);

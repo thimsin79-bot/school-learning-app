@@ -97,6 +97,7 @@ test('choices: own subjects to edit; homeroom edits all subjects of the class', 
   const seven = homeroom.find((c) => c.name === '7A');
   assert.ok(seven.subjects.length > 8 && seven.subjects.every((s) => s.can_edit));
   assert.deepEqual(homeroom.find((c) => c.name === 'K1A').subjects, [], 'no number scores in kindergarten');
+  assert.deepEqual([seven.level_en, seven.track_code, seven.stage_code], ['Grade 7', 'COMMON', 'LOWER_SEC'], 'the menu groups classes by level');
   assert.deepEqual([await list(PARENT), await list(KID)], [[], []]);
 });
 

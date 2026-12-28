@@ -2,9 +2,11 @@
 // named in the address (#students ...).
 import { requireRole, signOut } from '../auth.js';
 import { applyLang, currentLang } from '../i18n.js';
+import { drawSide, onSamePage } from './menu.js';
 import { afterDraw, app, beforeDraw, button, byId, canLeave, el, errorKey, isDirty, select, t } from './ui.js';
 
-let area; // { role, pages, loadSetup }, from start()
+let area; // { role, pages, menu, loadSetup }, from start()
+let menuYear; // the year the menu at the side was loaded for
 const $ = (id) => document.getElementById(id);
 const pageName = () => {
   const wanted = window.location.hash.slice(1);
@@ -20,6 +22,8 @@ function drawMenu() {
     else a.removeAttribute('aria-current');
   });
   const all = app.setup?.years ?? [];
+  $('side').setAttribute('aria-label', t('main_menu'));
+  if (menuYear !== undefined) drawSide($('side'), area.menu.sections());
   $('year')?.replaceChildren(...(all.length ? [select(
     { 'aria-label': t('year'), onchange: (e) => {
       if (!canLeave()) { drawMenu(); return; }
@@ -75,8 +79,16 @@ app.refresh = async () => {
     const all = app.setup.years ?? [];
     if (!byId(all, app.yearId)) app.yearId = (all.find((y) => y.is_current) ?? all[0])?.id ?? null;
     const page = area.pages[pageName()];
-    if (page.load && (app.yearId || !page.needsYear)) await page.load();
+    const year = app.yearId;
+    const [showMenu] = await Promise.all([
+      (menuYear !== year || area.menu.changedBy.includes(pageName())) && area.menu.loadMenu(),
+      page.load && (app.yearId || !page.needsYear) && page.load(),
+    ]);
     if (mine !== turn) return;
+    if (showMenu) {
+      showMenu();
+      menuYear = year;
+    }
     state = 'ready';
   } catch (err) {
     if (mine !== turn) return;
@@ -110,6 +122,7 @@ export async function start(options) {
     window.scrollTo(0, 0);
     app.refresh();
   };
+  onSamePage(enter);
   window.addEventListener('hashchange', () => {
     if (canLeave()) enter();
     else window.history.replaceState(null, '', `#${drawnPage}`);
