@@ -51,8 +51,15 @@ async function loadStudents() {
   render();
 }
 
-byId('lang-km').addEventListener('click', () => setLang('km'));
-byId('lang-en').addEventListener('click', () => setLang('en'));
+async function switchLang(event) {
+  const chosen = event.currentTarget;
+  const other = byId(chosen.id === 'lang-km' ? 'lang-en' : 'lang-km');
+  await setLang(chosen.lang || chosen.id.slice(-2));
+  // The admin page hides the button of the current language: keep keyboard focus.
+  if (!chosen.offsetParent) other.focus();
+}
+byId('lang-km').addEventListener('click', switchLang);
+byId('lang-en').addEventListener('click', switchLang);
 byId('logout-btn').addEventListener('click', signOut);
 byId('retry-btn').addEventListener('click', loadStudents);
 

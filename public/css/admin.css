@@ -63,7 +63,7 @@ h2 { font-size: 1.1875rem; color: var(--uniform); }
   margin: 0 auto;
   padding: 0.5rem var(--gutter);
 }
-.bar h1 { flex: 1 1 100%; }
+.bar h1 { flex: 1 1 0; }
 .bar button {
   min-width: 44px;
   min-height: 44px;
@@ -72,15 +72,12 @@ h2 { font-size: 1.1875rem; color: var(--uniform); }
   background: none;
   color: #fff;
 }
-.lang { display: flex; margin-left: -0.5rem; }
-.lang .active {
-  color: var(--chalk-yellow);
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.4em;
-}
-.lang { flex: none; }
-.account { flex: 1 1 0; display: flex; align-items: center; justify-content: flex-end; gap: 0.75rem; min-width: 0; }
+/* One button, top right, naming the other language (same as the login page). */
+.lang { flex: none; align-self: flex-start; margin-right: -0.5rem; }
+.lang .active { display: none; }
+.lang button { text-decoration: underline; text-underline-offset: 0.3em; }
+.lang button:hover { color: var(--chalk-yellow); }
+.account { flex: 1 1 100%; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-width: 0; }
 .account p { margin: 0; min-width: 0; line-height: 1.4; overflow-wrap: anywhere; }
 .account span { display: none; color: #d5e0f5; } /* no room on phones */
 .bar #logout-btn { flex: none; padding: 0 0.875rem; border: 1px solid #9fb6e0; border-radius: 6px; white-space: nowrap; }
@@ -216,6 +213,7 @@ div.field > label:not(.check), legend { display: block; padding: 0; margin-botto
   .bar h1 { flex: 1 1 auto; }
   .bar-inner { flex-wrap: nowrap; }
   .account { flex: 0 1 auto; }
+  .lang { order: 1; align-self: center; }
   .account span { display: inline; }
 }
 
