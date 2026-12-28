@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ចូលប្រើប្រាស់</title>
+  <link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+  <main>
+    <div class="lang-switch">
+      <button type="button" id="lang-km" class="active">ខ្មែរ</button>
+      <button type="button" id="lang-en">English</button>
+    </div>
+
+    <h1 data-i18n="app_name">កម្មវិធីរៀន និងគ្រប់គ្រងពិន្ទុ</h1>
+
+    <form class="card" id="auth-form">
+      <h2 id="form-title" data-i18n="login_title">ចូលប្រើប្រាស់</h2>
+
+      <div id="name-field" hidden>
+        <label for="name" data-i18n="name_label">ឈ្មោះ</label>
+        <input id="name" name="name" type="text" autocomplete="name">
+      </div>
+
+      <label for="email" data-i18n="email_label">អ៊ីមែល</label>
+      <input id="email" name="email" type="email" autocomplete="username" required>
+
+      <label for="password" data-i18n="password_label">លេខសម្ងាត់</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required minlength="8">
+
+      <button type="submit" id="submit-btn" data-i18n="login_button">ចូល</button>
+      <button type="button" class="secondary" id="mode-btn" data-i18n="switch_signup">បង្កើតគណនីថ្មី</button>
+      <div class="error" id="error" role="alert"></div>
+      <div class="info" id="info" role="status"></div>
+    </form>
+  </main>
+
+  <script type="module">
+    import { currentUser, endSession, homeForRole, redirectIfSignedIn, signIn, signUp } from '../src/auth.js';
+    import { applyLang, currentLang } from '../src/i18n.js';
+
+    const params = new URLSearchParams(window.location.search);
+    const form = document.getElementById('auth-form');
+    const errorBox = document.getElementById('error');
+    const infoBox = document.getElementById('info');
+    const submitBtn = document.getElementById('submit-btn');
+    const modeBtn = document.getElementById('mode-btn');
+    const nameField = document.getElementById('name-field');
+    const nameInput = document.getElementById('name');
+    let mode = 'login';
+    let dict = {};
+
+    function showMessage(key) {
+      if (key) infoBox.textContent = dict[key] || '';
+    }
+
+    function renderMode() {
+      const signup = mode === 'signup';
+      nameField.hidden = !signup;
+      nameInput.required = signup;
+      document.getElementById('form-title').textContent = dict[signup ? 'signup_title' : 'login_title'];
+      submitBtn.textContent = dict[signup ? 'signup_button' : 'login_button'];
+      modeBtn.textContent = dict[signup ? 'switch_login' : 'switch_signup'];
+      document.getElementById('password').autocomplete = signup ? 'new-password' : 'current-password';
+      errorBox.textContent = '';
+    }
+
+    async function setLang(lang) {
+      dict = await applyLang(lang);
+      document.getElementById('lang-km').classList.toggle('active', lang === 'km');
+      document.getElementById('lang-en').classList.toggle('active', lang === 'en');
+      renderMode();
+    }
+
+    document.getElementById('lang-km').addEventListener('click', () => setLang('km'));
+    document.getElementById('lang-en').addEventListener('click', () => setLang('en'));
+
+    modeBtn.addEventListener('click', () => {
+      mode = mode === 'login' ? 'signup' : 'login';
+      infoBox.textContent = '';
+      renderMode();
+    });
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      errorBox.textContent = '';
+      infoBox.textContent = '';
+      submitBtn.disabled = true;
+      const email = form.email.value.trim();
+      const password = form.password.value;
+      try {
+        if (mode === 'signup') {
+          await signUp(nameInput.value.trim(), email, password);
+          // Sign-up also signs the user in. New accounts have no app role yet,
+          // so sign out and tell the user to wait for the school.
+          await endSession();
+          form.reset();
+          mode = 'login';
+          renderMode();
+          infoBox.textContent = dict.info_signup_done;
+          return;
+        }
+        await signIn(email, password);
+        const current = await currentUser();
+        if (current?.role) {
+          window.location.replace(homeForRole(current.role));
+        } else {
+          infoBox.textContent = dict.msg_no_role;
+        }
+      } catch (err) {
+        const key = err.code === 'exists' ? 'error_exists'
+          : err.code === 'invalid' ? 'error_login'
+          : err.code === 'rejected' ? 'error_signup'
+          : 'error_network';
+        errorBox.textContent = dict[key];
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+
+    await setLang(currentLang());
+    const msg = params.get('msg');
+    if (msg === 'no_role') showMessage('msg_no_role');
+    else if (msg === 'signed_out') showMessage('msg_signed_out');
+    if (!msg) await redirectIfSignedIn();
+  </script>
+</body>
+</html>
