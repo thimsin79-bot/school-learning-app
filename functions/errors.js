@@ -24,6 +24,8 @@ const DB_ERRORS = {
   SC002: [400, 'not_in_class'],
   SC003: [409, 'score_locked'],
   SC004: [400, 'no_scores'],
+  SC005: [400, 'no_test'],
+  SC006: [409, 'month_locked'],
 };
 
 export function toApiError(err) {

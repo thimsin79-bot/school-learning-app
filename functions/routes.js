@@ -47,7 +47,7 @@ async function setup(db) {
   return {
     years: await many(db, `
       select y.id, y.name, y.start_date::text as start_date, y.end_date::text as end_date, y.is_current,
-             coalesce((select json_agg(json_build_object('semester', t.semester,
+             coalesce((select json_agg(json_build_object('semester', t.semester, 'test_months', t.test_months,
                          'start_date', t.start_date::text, 'end_date', t.end_date::text) order by t.semester)
                        from public.terms t where t.academic_year_id = y.id), '[]') as terms
       from public.academic_years y order by y.start_date desc`),
@@ -62,6 +62,26 @@ async function setup(db) {
 }
 
 // --- Admin: years and semesters -----------------------------------------------
+
+// Every month (1 to 12) that has a day between two dates.
+export function monthsBetween(start, end) {
+  const months = [];
+  const [last, day] = [end.slice(0, 7), new Date(`${start.slice(0, 7)}-01T00:00:00Z`)];
+  while (day.toISOString().slice(0, 7) <= last && months.length < 12) {
+    months.push(day.getUTCMonth() + 1);
+    day.setUTCMonth(day.getUTCMonth() + 1);
+  }
+  return months;
+}
+
+// The months with a monthly test. Undefined keeps what is saved.
+function readTestMonths(value, start, end) {
+  if (value === undefined) return null;
+  if (!Array.isArray(value) || new Set(value).size !== value.length) throw new ApiError(400, 'invalid');
+  const inside = monthsBetween(start, end);
+  if (value.some((month) => !inside.includes(month))) throw new ApiError(400, 'bad_month');
+  return inside.filter((month) => value.includes(month));
+}
 
 function readYear(body) {
   const year = {
@@ -79,7 +99,7 @@ function readYear(body) {
     const end = date(term.end_date);
     if (end <= start) throw new ApiError(400, 'date_order');
     if (start < year.start || end > year.end) throw new ApiError(400, 'term_outside_year');
-    year.terms.push({ semester, start, end });
+    year.terms.push({ semester, start, end, months: readTestMonths(term.test_months, start, end) });
   }
   const [first, second] = year.terms;
   if (second && second.start <= first.end) throw new ApiError(400, 'terms_overlap');
@@ -91,10 +111,12 @@ async function saveYearParts(db, id, year) {
     [id, year.terms.map((t) => t.semester)]);
   for (const t of year.terms) {
     await db.query(
-      `insert into public.terms (academic_year_id, semester, start_date, end_date) values ($1, $2, $3, $4)
+      `insert into public.terms (academic_year_id, semester, start_date, end_date, test_months)
+       values ($1, $2, $3, $4, coalesce($5::smallint[], '{}'))
        on conflict (academic_year_id, semester)
-       do update set start_date = excluded.start_date, end_date = excluded.end_date`,
-      [id, t.semester, t.start, t.end]);
+       do update set start_date = excluded.start_date, end_date = excluded.end_date,
+         test_months = coalesce($5::smallint[], terms.test_months)`,
+      [id, t.semester, t.start, t.end, t.months]);
   }
 }
 
@@ -349,7 +371,7 @@ const ROUTES = [
   ...SCORE_ROUTES,
 ];
 
-// Returns { handler, params } or null. ":id" matches only a uuid.
+// Returns { handler, params } or null. ":month" matches 1 to 12, other names only a uuid.
 export function findRoute(method, pathname) {
   const parts = pathname.split('/').filter(Boolean);
   for (const [routeMethod, pattern, handler] of ROUTES) {
@@ -360,7 +382,7 @@ export function findRoute(method, pathname) {
     const fits = wanted.every((part, i) => {
       if (!part.startsWith(':')) return part === parts[i];
       params[part.slice(1)] = parts[i];
-      return isUuid(parts[i]);
+      return part === ':month' ? /^([1-9]|1[0-2])$/.test(parts[i]) : isUuid(parts[i]);
     });
     if (fits) return { handler, params };
   }

@@ -370,8 +370,11 @@ textarea:focus-visible { outline: 3px solid var(--chalk-yellow); outline-offset:
 .scores tbody strong { display: block; font-weight: 600; }
 .scores small, .scores .changed { font-size: 0.9375rem; color: var(--ink-soft); }
 .scores thead th:first-child { width: 26rem; max-width: 40%; }
-.scores thead th:nth-child(2) { width: 17rem; }
+.scores thead th:nth-child(2) { width: 19rem; }
 .scores .score input { display: block; width: 6rem; height: 2.75rem; padding: 0 0.75rem; border: 1px solid var(--ink-soft); border-radius: 6px; background: var(--page); text-align: right; font-weight: 600; }
+.scores .score:has(select) { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.scores .score select { width: 9rem; min-height: 2.75rem; }
+.scores .score .field-error { flex-basis: 100%; }
 .scores .score span { font-weight: 600; }
 .scores .score .none { font-weight: 400; color: var(--ink-soft); }
 @media (max-width: 639px) {
@@ -385,6 +388,16 @@ textarea:focus-visible { outline: 3px solid var(--chalk-yellow); outline-offset:
   .desk.wide { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
   .desk.wide .create { position: static; max-height: none; overflow: visible; }
 }
+
+/* Averages: a wide table that scrolls inside its own box */
+.averages { overflow-x: auto; margin-top: 0.75rem; background: var(--page); border-radius: 6px; }
+.averages table { width: 100%; border-collapse: collapse; }
+.averages :is(th, td) { min-width: 7rem; padding: 0.5rem 0.875rem; font-weight: 400; text-align: right; line-height: 1.5; vertical-align: top; }
+.averages :is(th, td):first-child { position: sticky; left: 0; min-width: 9rem; background: var(--page); text-align: left; }
+.averages thead th { font-size: 0.9375rem; color: var(--ink-soft); }
+.averages tbody tr { border-top: 1px solid var(--rule); }
+.averages tbody th strong { display: block; }
+.averages small, .averages .none { font-size: 0.9375rem; color: var(--ink-soft); }
 
 /* Student details */
 .details { margin: 0.5rem 0 0; padding-bottom: 1.25rem; }

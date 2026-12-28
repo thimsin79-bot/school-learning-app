@@ -1,8 +1,16 @@
 // Academic years and their two semesters.
 import { api } from '../api.js';
-import { app, button, byId, day, form, pick, register, remove, save, t } from './ui.js';
+import { app, button, byId, day, el, form, pick, register, remove, save, t } from './ui.js';
 
 let selected = null;
+
+// Every month that has a day in the semester, in order. Same rule as the API.
+function monthsOf(term) {
+  const [year, first] = term.start_date.split('-').map(Number);
+  const [endYear, last] = term.end_date.split('-').map(Number);
+  const count = Math.min(12, (endYear - year) * 12 + last - first + 1);
+  return Array.from({ length: count }, (_, i) => ((first - 1 + i) % 12) + 1);
+}
 
 export function render(left, panel) {
   const { years } = app.setup;
@@ -42,6 +50,12 @@ export function render(left, panel) {
       { name: `s${n}_end`, label: t('end_date'), type: 'date', checkEmpty: true, check: termEnd(n), value: term(n)?.end_date },
     ],
   });
+  // The months come from the saved dates, so a new semester is saved first.
+  const testMonths = (n) => term(n) && ({
+    type: 'group',
+    label: `${t('test_months')}, ${t(`semester_${n}`)}`,
+    fields: monthsOf(term(n)).map((m) => ({ name: `s${n}_m${m}`, label: t(`month_${m}`), type: 'checkbox', value: term(n).test_months.includes(m) })),
+  });
   panel.append(form({
     key: `year:${year?.id ?? 'new'}`,
     title: year ? t('edit_year') : t('add_year'),
@@ -53,7 +67,9 @@ export function render(left, panel) {
         { name: 'end_date', label: t('end_date'), type: 'date', required: true, check: yearEnd, value: year?.end_date },
       ] },
       semester(1),
+      testMonths(1),
       semester(2),
+      testMonths(2),
       { name: 'is_current', label: t('is_current'), type: 'checkbox', value: year ? year.is_current : years.length === 0 },
     ],
     onSubmit: (v) => save(async () => {
@@ -62,11 +78,17 @@ export function render(left, panel) {
         start_date: v.start_date,
         end_date: v.end_date,
         is_current: v.is_current === 'on',
-        terms: [1, 2].map((n) => ({ semester: n, start_date: v[`s${n}_start`], end_date: v[`s${n}_end`] })),
+        terms: [1, 2].map((n) => ({
+          semester: n,
+          start_date: v[`s${n}_start`],
+          end_date: v[`s${n}_end`],
+          test_months: term(n) ? monthsOf(term(n)).filter((m) => v[`s${n}_m${m}`] === 'on') : [],
+        })),
       });
       if (!year && (v.is_current === 'on' || !app.yearId)) app.yearId = id;
     }),
   }));
+  if (!year?.terms.length) panel.querySelector('.actions').before(el('p', { class: 'hint' }, t('test_months_hint')));
   if (year) {
     panel.append(button('delete_year', () => remove(`${t('delete_year')}: ${year.name}?`, async () => {
       await api('DELETE', `/years/${year.id}`);

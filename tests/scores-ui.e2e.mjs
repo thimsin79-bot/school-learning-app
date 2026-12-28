@@ -91,7 +91,7 @@ async function layout(page, name) {
     await page.setViewport({ width: w, height: h });
     const found = await page.evaluate(() => {
       const width = document.documentElement.clientWidth;
-      const seen = [...document.querySelectorAll('body *')].filter((e) => e.getClientRects().length && !e.closest('.tabs, thead'));
+      const seen = [...document.querySelectorAll('body *')].filter((e) => e.getClientRects().length && !e.closest('.tabs, thead, .averages table'));
       const tell = (list) => list.slice(0, 3).map((e) => `${e.tagName}.${e.className} ${e.textContent.slice(0, 20)}`);
       const out = seen.filter((e) => e.getBoundingClientRect().right > width + 1 || e.getBoundingClientRect().left < -1);
       const small = seen.filter((e) => e.matches('button, select, .score input') && e.getBoundingClientRect().height < 43.5);
@@ -231,6 +231,90 @@ try {
   // The maximum is fixed now
   await setMax('10');
   check('max: refused after scores exist, beside the box', (await saved(admin)).error && await admin.waitForSelector('[data-field=max_score] .field-error').then(() => true, () => false));
+
+  // Monthly tests: the admin chooses the months
+  await go(admin, 'years');
+  await pressRow(admin, 'PGS 2026', 'button.pick');
+  await admin.waitForSelector('[name=s1_m10]');
+  const monthBoxes = () => admin.$$eval('#panel [name^=s1_m]', (l) => l.map((e) => `${e.name.slice(4)}${e.checked ? '+' : ''}`).join());
+  check('months: only those inside the semester, none chosen at first', await monthBoxes() === '10,11,12,1,2', await monthBoxes());
+  for (const name of ['s1_m10', 's1_m11', 's2_m3']) await admin.click(`[name=${name}]`);
+  check('months: saved', !(await saved(admin)).error);
+  await admin.reload();
+  await ready(admin);
+  await pressRow(admin, 'PGS 2026', 'button.pick');
+  await admin.waitForSelector('[name=s1_m10]');
+  check('months: still chosen after opening again', await monthBoxes() === '10+,11+,12,1,2', await monthBoxes());
+  await layout(admin, 'admin months');
+
+  // The teacher enters October, with an absent and an exempt student
+  await math.reload();
+  await ready(math);
+  await choose(math, '#score-class', 'PGS 7A');
+  await title(math, 'PGS 7A');
+  check('monthly: the tests of the semester', (await math.$$eval('#score-period option', (l) => l.map((o) => o.textContent))).join() === 'តុលា,វិច្ឆិកា,ប្រឡងឆមាស');
+  await choose(math, '#score-period', 'តុលា');
+  await title(math, 'តុលា');
+  check('monthly: separate from the exam', (await boxes(math)).every((v) => v === ''));
+  const status = (i, value) => math.evaluate((n, v) => {
+    const box = document.querySelectorAll('.score select')[n];
+    box.value = v;
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+  }, i, value);
+  const statuses = () => math.$$eval('.score select', (l) => l.slice(0, 4).map((e) => e.value).join());
+  await type(math, 0, '16'); await type(math, 1, '12');
+  await status(1, 'absent'); await status(2, 'exempt'); await status(3, 'absent');
+  await type(math, 3, '10');
+  check('monthly: absent empties the box; typing a score takes absent away', (await boxes(math)).slice(0, 4).join('|') === '16|||10' && await statuses() === 'scored,absent,exempt,scored', await statuses());
+  check('monthly: saved', !(await saved(math)).error);
+  await math.waitForFunction(() => document.querySelector('.scores .changed').textContent);
+  check('monthly: absent and exempt count as entered', (await math.$eval('.scores caption', (e) => e.textContent)).includes('៤/១០'));
+  await math.reload();
+  await ready(math);
+  await choose(math, '#score-class', 'PGS 7A');
+  await choose(math, '#score-period', 'តុលា');
+  await title(math, 'តុលា');
+  check('monthly: the same after opening again', (await boxes(math)).slice(0, 4).join('|') === '16|||10' && await statuses() === 'scored,absent,exempt,scored', await statuses());
+  await layout(math, 'monthly scores');
+  await go(math, 'averages');
+  check('averages: a subject teacher sees none', await math.$('.averages') === null && await math.$('#list .note') !== null);
+
+  // The homeroom teacher sees averages; every subject of student 1 gets 8 of 10
+  const cells = () => home.$$eval('.averages tbody tr', (l) => [...l[0].querySelectorAll('td')].map((e) => e.textContent));
+  await home.reload();
+  await ready(home);
+  await go(home, 'averages');
+  await choose(home, '#average-term', 'ទី១');
+  await title(home, 'ឆមាសទី១');
+  check('averages: missing subjects are counted, no average yet', /^ខ្វះ/.test((await cells())[0]) && (await cells()).at(-1) === '–', await cells());
+  const filled = await admin.evaluate(async () => {
+    const { api } = await import('/src/api.js');
+    const klass = (await api('GET', '/scores/classes')).find((c) => c.name === 'PGS 7A');
+    await Promise.all(klass.subjects.map(async (s) => {
+      for (const term of klass.terms) {
+        for (const test of [...term.test_months.map((m) => `/${m}`), '']) {
+          const path = `/classes/${klass.id}/scores/${s.id}/${term.id}${test}`;
+          const sheet = await api('GET', path);
+          await api('PUT', path, { scores: [{ student_id: sheet.rows[0].id, score: sheet.max_score * 0.8, seen: sheet.rows[0].changed_at }] });
+        }
+      }
+    }));
+    return klass.subjects.length;
+  });
+  await home.reload();
+  await ready(home);
+  await choose(home, '#average-term', 'ទី១');
+  await title(home, 'ឆមាសទី១');
+  check(`averages: ${filled} subjects at 8 of 10, mathematics out of 20 too`, (await cells()).join() === '៨.០០,៨.០០,៨.០០,៨.០០,៨.០០', await cells());
+  check('averages: no stray words', !/false|null|undefined/.test(await home.$eval('.desk', (e) => e.innerText)));
+  await home.evaluate(() => window.scrollTo(0, 400));
+  await layout(home, 'averages');
+  await choose(home, '#average-term', 'ពេញ');
+  await title(home, 'ពេញមួយឆ្នាំ');
+  check('averages: the year and pass', (await cells()).join() === '៨.០០,៨.០០,៨.០០,ជាប់', await cells());
+  await layout(home, 'averages year');
+  await admin.click('[name=s1_m10]');
+  check('months: a month with scores cannot be removed', (await saved(admin)).error);
 
   // Students tab
   await go(math, 'students');

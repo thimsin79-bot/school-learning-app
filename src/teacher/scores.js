@@ -1,15 +1,17 @@
-// Semester scores: one table for a class, a subject and a semester.
+// Scores: one table for a class, a subject, and a monthly test or semester exam.
 // The API and the database decide who may read and write; this only draws it.
 import { api, apiGet } from '../api.js';
 import { app, byId, canLeave, el, form, nameOf, num, save, select, t } from '../admin/ui.js';
 
 export const wide = true;
 let classes = [];
-let choice = {}; // { klass, subject, term } ids
+let choice = {}; // { klass, subject, term } ids, and period: a month number or 'exam'
 let sheet = null; // { max_score, can_edit, rows }
 let loads = 0; // ignores answers for a choice the user has moved on from
 
 const fieldOf = (studentId) => `score-${studentId}`;
+const statusOf = (studentId) => `status-${studentId}`;
+const STATUSES = ['scored', 'absent', 'exempt'];
 
 // Keeps what still exists of the choice, and fills the rest.
 function settle() {
@@ -17,13 +19,18 @@ function settle() {
   const today = new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD
   const terms = klass?.terms ?? [];
   const now = terms.find((x) => x.start_date <= today && today <= x.end_date);
+  const term = byId(terms, choice.term) ?? now ?? terms[0];
+  const months = (term?.test_months ?? []).map(String);
+  const month = String(Number(today.slice(5, 7)));
+  const first = term === now && months.includes(month) ? month : 'exam';
   choice = {
     klass: klass?.id,
     subject: (byId(klass?.subjects ?? [], choice.subject) ?? klass?.subjects.find((s) => s.can_edit) ?? klass?.subjects[0])?.id,
-    term: (byId(terms, choice.term) ?? now ?? terms[0])?.id,
+    term: term?.id,
+    period: choice.period === 'exam' || months.includes(choice.period) ? choice.period : first,
   };
 }
-const path = () => `/classes/${choice.klass}/scores/${choice.subject}/${choice.term}`;
+const path = () => `/classes/${choice.klass}/scores/${choice.subject}/${choice.term}${choice.period === 'exam' ? '' : `/${choice.period}`}`;
 
 export async function load() {
   loads += 1;
@@ -53,6 +60,11 @@ function changedBy(row) {
   return `${row.changed_by ?? t('deleted_account')}, ${num(when)}`;
 }
 
+const shown = (row) => {
+  if (row.status !== 'scored') return t(`score_${row.status}`);
+  return row.score === null ? t('not_entered') : num(row.score);
+};
+
 export function render(left, panel) {
   const klass = byId(classes, choice.klass);
   const heading = el('div', { class: 'register-head' }, el('h2', {}, t('scores')));
@@ -72,7 +84,9 @@ export function render(left, panel) {
   left.append(heading, el('div', { class: 'choosers' },
     chooser('score-class', 'class', classes.map((c) => [c.id, c.name]), 'klass'),
     chooser('score-subject', 'subject', klass.subjects.map((s) => [s.id, s.can_edit ? nameOf(s) : `${nameOf(s)} (${t('view_only')})`]), 'subject'),
-    klass.terms.length > 0 && chooser('score-term', 'semester', klass.terms.map((x) => [x.id, t(`semester_${x.semester}`)]), 'term')));
+    klass.terms.length > 0 && chooser('score-term', 'semester', klass.terms.map((x) => [x.id, t(`semester_${x.semester}`)]), 'term'),
+    klass.terms.length > 0 && chooser('score-period', 'test', [
+      ...byId(klass.terms, choice.term).test_months.map((m) => [String(m), t(`month_${m}`)]), ['exam', t('semester_exam')]], 'period')));
   if (!sheet?.rows.length) {
     left.append(el('p', { class: 'note' }, t(klass.terms.length ? 'no_class_students' : 'no_semesters')));
     panel.hidden = true;
@@ -80,8 +94,9 @@ export function render(left, panel) {
   }
 
   const { max_score: max, can_edit: canEdit, rows } = sheet;
-  const entered = rows.filter((r) => r.score !== null).length;
-  const title = `${klass.name}, ${nameOf(byId(klass.subjects, choice.subject))}`;
+  const entered = rows.filter((r) => r.score !== null || r.status !== 'scored').length;
+  const test = choice.period === 'exam' ? t('semester_exam') : t(`month_${choice.period}`);
+  const title = `${klass.name}, ${nameOf(byId(klass.subjects, choice.subject))}, ${test}`;
   const table = el('table', { class: 'scores' },
     el('caption', {},
       el('span', {}, `${t('entered')} ${num(entered)}/${num(rows.length)}`),
@@ -91,11 +106,16 @@ export function render(left, panel) {
     el('tbody', {}, rows.map((r) => el('tr', {},
       el('th', { scope: 'row', id: `name-${r.id}` }, el('strong', {}, nameOf(r)), el('small', {}, r.student_code)),
       el('td', { class: 'score', 'data-field': fieldOf(r.id) }, canEdit
-        ? el('input', {
+        ? [el('input', {
           type: 'text', id: `f-${fieldOf(r.id)}`, name: fieldOf(r.id), inputmode: 'decimal', autocomplete: 'off', maxlength: 6,
           'aria-labelledby': `name-${r.id}`, value: r.score === null ? '' : String(r.score), onkeydown: nextBox,
-        })
-        : el('span', { class: r.score === null ? 'none' : null }, r.score === null ? t('not_entered') : num(r.score))),
+          // A score and absent or exempt cannot go together: the last one chosen stays.
+          oninput: (e) => { if (e.target.value.trim()) e.target.form.elements[statusOf(r.id)].value = 'scored'; },
+        }), select({
+          name: statusOf(r.id), 'aria-label': `${t('status')}: ${nameOf(r)}`,
+          onchange: (e) => { if (e.target.value !== 'scored') e.target.form.elements[fieldOf(r.id)].value = ''; },
+        }, STATUSES.map((s) => [s, t(`score_${s}`)]), r.status)]
+        : el('span', { class: r.score === null ? 'none' : null }, shown(r))),
       el('td', { class: 'changed' }, changedBy(r))))));
 
   if (!canEdit) {
@@ -115,9 +135,9 @@ export function render(left, panel) {
     onRefused: (code) => { if (code === 'score_conflict') app.refresh(); },
     onSubmit: (values) => save(async () => {
       const changed = rows
-        .map((r) => ({ student_id: r.id, score: readScore(values[fieldOf(r.id)], max), seen: r.changed_at, old: r.score }))
-        .filter((r) => r.score !== r.old);
-      if (changed.length) await api('PUT', path(), { scores: changed.map(({ old, ...r }) => r) });
+        .map((r) => ({ student_id: r.id, score: readScore(values[fieldOf(r.id)], max), status: values[statusOf(r.id)], seen: r.changed_at }))
+        .filter((r, i) => r.score !== rows[i].score || r.status !== rows[i].status);
+      if (changed.length) await api('PUT', path(), { scores: changed });
     }),
   }));
 }

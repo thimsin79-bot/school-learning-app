@@ -52,7 +52,7 @@ export const button = (key, onclick, kind = 'plain') => el('button', { type: 'bu
 const ERROR_KEYS = new Set(['duplicate', 'in_use', 'missing', 'too_long', 'invalid', 'bad_date', 'date_order',
   'term_outside_year', 'terms_overlap', 'bad_code', 'bad_hours', 'bad_track', 'wrong_role', 'network',
   'unauthorized', 'forbidden', 'not_found', 'no_rows', 'too_many_rows', 'encoding', 'columns', 'exists',
-  'bad_score', 'score_conflict', 'score_locked', 'not_in_class', 'no_scores', 'bad_max', 'sessions_open',
+  'bad_score', 'score_conflict', 'score_locked', 'not_in_class', 'no_scores', 'bad_max', 'no_test', 'bad_month', 'month_locked', 'sessions_open',
   'bad_username', 'bad_password', 'bad_number', 'bad_video', 'file_type', 'file_missing', 'file_big', 'upload']);
 export function errorKey(err) {
   if (!ERROR_KEYS.has(err.code)) console.error(err);
