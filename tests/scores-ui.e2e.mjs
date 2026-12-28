@@ -372,10 +372,10 @@ try {
   await openResults(home, 'ឆមាសទី១');
 
   await go(admin, 'subjects');
-  await admin.evaluate(() => { [...document.querySelectorAll('#list button')].find((b) => b.textContent === 'តារាងបន្ទុក PDF').id = 'loads'; });
+  await admin.evaluate(() => { [...document.querySelectorAll('#list button')].find((b) => b.textContent === 'PDF គ្រប់ថ្នាក់').id = 'loads'; });
   const loadTable = await paper(admin, '#loads', 'loads');
   const tables = loadTable.tables.map((x) => x.replace(/\s+/g, ' '));
-  check('print: the load of 18 levels, a page for each stage', loadTable.pages === 4 && loadTable.gone && tables.length === 18
+  check('print: the load of 18 levels, a page for each level', loadTable.pages === 18 && loadTable.gone && tables.length === 18
     && tables.filter((x) => x.endsWith('សរុប៣០')).length === 9 && tables.filter((x) => x.endsWith('សរុប៤០')).length === 9, { ...loadTable, text: '' });
 
   // The admin locks and publishes; nobody else sees it before

@@ -60,7 +60,8 @@ export function render(left, panel) {
       places.length > 1 && select({ 'aria-label': t('level'), id: 'place', class: 'level', onchange: (e) => pickPlace(e.target.value) }, places.map((p) => [p.value, p.label]), place),
       button('add_to_level', () => pick(() => { mode = { type: 'add' }; })),
       button('new_subject', () => pick(() => { mode = { type: 'new' }; })),
-      hours.length > 0 && button('print_loads', printAll),
+      total > 0 && button('print_loads', () => printLevels(place)),
+      hours.length > 0 && button('print_loads_all', () => printLevels()),
     ].filter(Boolean),
     items: rows.map((h) => {
       const subject = byId(app.setup.subjects, h.subject_id);
@@ -144,9 +145,9 @@ export function render(left, panel) {
   }
 }
 
-// Every level of the year with its own subjects. The API sends them by load.
-function printAll() {
-  const places = levelTracks().map((p) => ({
+// One level, or every level of the year, each on its own sheet. The API sends the subjects by load.
+function printLevels(only) {
+  const places = levelTracks().filter((p) => !only || p.value === only).map((p) => ({
     stage: byId(app.setup.stages, p.level.stage_id),
     label: p.label,
     rows: hours.filter((h) => h.level_id === p.level.id && h.track_id === p.track.id && h.hours_per_week > 0)

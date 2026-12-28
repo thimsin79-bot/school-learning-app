@@ -60,12 +60,13 @@
   #print .card .three { grid-template-columns: repeat(3, 1fr); gap: 0.5mm 6mm; }
   #print .card td[rowspan] { vertical-align: middle; }
 
-  /* The load of each level */
-  #print .loads { font-size: 9pt; line-height: 1.45; }
-  #print .levels { display: grid; grid-template-columns: repeat(3, 1fr); align-items: start; gap: 5mm; margin-top: 4mm; }
-  #print .levels table { margin: 0; break-inside: avoid; }
-  #print .levels caption { padding: 1mm; border: 1px solid #333; border-bottom: 0; background: #17408b; color: #fff; font-weight: 700; }
-  #print .levels :is(th, td) { padding: 0.5mm 1mm; }
+  /* The load of each level, one sheet for each */
+  #print .loads { font-size: 12pt; line-height: 1.6; }
+  #print .loads .level { margin-top: 2mm; font-size: 14pt; color: #17408b; }
+  #print .loads table { margin-top: 5mm; }
+  #print .loads :is(th, td) { padding: 1.5mm 3mm; }
+  #print .loads :is(th, td):not(.name) { width: 25mm; }
+  #print .loads .small { margin-top: 3mm; font-size: 10pt; }
 
   #print dl { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5mm 8mm; }
   #print dl div { display: flex; justify-content: space-between; gap: 4mm; border-bottom: 1px dotted #888; }

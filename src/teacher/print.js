@@ -124,21 +124,18 @@ export async function print(kind, list, only) {
   await toPaper(pages, `${t(kind === 'list' ? 'score_list' : 'report_card')} ${report.class_name} ${list.period.label}${who}`);
 }
 
-// The load of every level in one year, a page for each stage. Each level has its own
-// subjects, in the order of their hours.
-// places: [{ stage, label, rows: [{ name, hours }] }]
-export async function printLoads(yearName, places) {
-  const stages = [...new Set(places.map((p) => p.stage))];
-  await toPaper(stages.map((stage) => el('section', { class: 'paper loads' },
-    el('h1', {}, t('load_table')),
-    el('p', { class: 'center' }, `${nameOf(stage)}, ${t('year')} ${num(yearName)}`),
-    el('div', { class: 'levels' }, places.filter((p) => p.stage === stage).map((p) => el('table', {},
-      el('caption', {}, p.label),
-      el('thead', {}, el('tr', {}, el('th', {}, t('number')), el('th', { class: 'name' }, t('subject')), el('th', {}, t('hours_short')))),
-      el('tbody', {}, p.rows.map((r, i) => el('tr', {}, el('td', {}, num(i + 1)), el('td', { class: 'name' }, r.name), el('td', {}, num(r.hours))))),
-      el('tfoot', {}, el('tr', {}, el('th', { colspan: 2, class: 'name' }, t('total')), el('th', {}, num(p.rows.reduce((sum, r) => sum + r.hours, 0)))))))),
-    el('p', { class: 'small' }, t('load_note')))), `${t('load_table')} ${yearName}`);
-}
+// The load of each level in one year, every level on a sheet of its own. Subjects are
+// in the order of their hours. places: [{ stage, label, rows: [{ name, hours }] }]
+export const printLoads = (yearName, places) => toPaper(places.map((p) => el('section', { class: 'paper loads' },
+  el('h1', {}, t('load_table')),
+  el('p', { class: 'center level' }, p.label),
+  el('p', { class: 'center' }, `${nameOf(p.stage)}, ${t('year')} ${num(yearName)}`),
+  el('table', {},
+    el('thead', {}, el('tr', {}, el('th', {}, t('number')), el('th', { class: 'name' }, t('subject')), el('th', {}, t('hours_short')))),
+    el('tbody', {}, p.rows.map((r, i) => el('tr', {}, el('td', {}, num(i + 1)), el('td', { class: 'name' }, r.name), el('td', {}, num(r.hours))))),
+    el('tfoot', {}, el('tr', {}, el('th', { colspan: 2, class: 'name' }, t('total')), el('th', {}, num(p.rows.reduce((sum, r) => sum + r.hours, 0)))))),
+  el('p', { class: 'small' }, t('load_note')))),
+[t('load_table'), places.length === 1 && places[0].label, yearName].filter(Boolean).join(' '));
 
 // The student list of each class, in the layout of the school. groups: [{ name, year, students }]
 export const printRoster = (groups) => toPaper(groups.map((g) => el('section', { class: 'paper list students' },
