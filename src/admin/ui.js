@@ -51,7 +51,7 @@ export const button = (key, onclick, kind = 'plain') => el('button', { type: 'bu
 const ERROR_KEYS = new Set(['duplicate', 'in_use', 'missing', 'too_long', 'invalid', 'bad_date', 'date_order',
   'term_outside_year', 'terms_overlap', 'bad_code', 'bad_hours', 'bad_track', 'wrong_role', 'network',
   'unauthorized', 'forbidden', 'not_found', 'no_rows', 'too_many_rows', 'encoding', 'columns', 'exists',
-  'bad_username', 'bad_password']);
+  'bad_username', 'bad_password', 'bad_number', 'bad_video', 'file_type', 'file_missing', 'file_big', 'upload']);
 export function errorKey(err) {
   if (!ERROR_KEYS.has(err.code)) console.error(err);
   return ERROR_KEYS.has(err.code) ? `err_${err.code}` : 'err_server';
@@ -82,7 +82,7 @@ export async function remove(question, action) {
 export function register({ title, total, tools = [], items, empty, search }) {
   const rows = items.map((item) => {
     const words = [el('strong', {}, item.title), item.note && el('small', {}, item.note)];
-    return el('li', { class: item.selected ? 'selected' : null },
+    return el('li', { class: [item.selected && 'selected', item.head && 'head'].filter(Boolean).join(' ') || null },
       item.onPick
         ? el('button', { type: 'button', class: 'pick', onclick: item.onPick, 'aria-pressed': String(Boolean(item.selected)) }, words)
         : el('div', { class: 'pick' }, words),
@@ -118,6 +118,7 @@ export function register({ title, total, tools = [], items, empty, search }) {
 function control(field, id) {
   const common = { id, name: field.name, 'aria-describedby': field.hint ? `${id}-hint` : null, ...field.attrs };
   if (field.type === 'select') return select(common, field.options, field.value);
+  if (field.type === 'textarea') return el('textarea', { rows: 6, maxlength: 20000, ...common, value: field.value ?? '' });
   return el('input', { type: field.type ?? 'text', maxlength: field.type ? null : 100, autocomplete: 'off', ...common, value: field.value ?? '' });
 }
 

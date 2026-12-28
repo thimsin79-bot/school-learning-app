@@ -4,27 +4,25 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ឪពុកម្ដាយ</title>
-  <link rel="stylesheet" href="../css/site.css">
+  <link rel="stylesheet" href="../css/learn.css">
 </head>
 <body data-role="parent">
-  <main>
-    <div class="lang-switch">
-      <button type="button" id="lang-km" class="active">ខ្មែរ</button>
-      <button type="button" id="lang-en">English</button>
+  <header class="bar">
+    <div class="bar-inner">
+      <h1 data-i18n="app_name">កម្មវិធីរៀន និងគ្រប់គ្រងពិន្ទុ</h1>
+      <div class="lang">
+        <button type="button" id="lang-km" class="active" lang="km">ខ្មែរ</button>
+        <button type="button" id="lang-en" lang="en">English</button>
+      </div>
+      <div class="account">
+        <p><strong id="user-name"></strong> <span data-i18n="role_parent">ឪពុកម្ដាយ</span></p>
+        <button type="button" id="logout-btn" data-i18n="logout">ចេញ</button>
+      </div>
     </div>
+  </header>
 
-    <h1 data-i18n="home_title">ទំព័រដើម</h1>
+  <main id="content" class="learn" tabindex="-1" hidden></main>
 
-    <section class="card" id="content" hidden>
-      <p><span data-i18n="role_parent">ឪពុកម្ដាយ</span>: <strong id="user-name"></strong></p>
-      <h2 data-i18n="students_parent">កូនរបស់ខ្ញុំ</h2>
-      <ul class="students" id="students"></ul>
-      <p id="status" role="status"></p>
-      <button type="button" id="retry-btn" data-i18n="retry" hidden>សាកម្ដងទៀត</button>
-      <button type="button" class="secondary" id="logout-btn" data-i18n="logout">ចេញ</button>
-    </section>
-  </main>
-
-  <script type="module" src="../../src/role-page.js"></script>
+  <script type="module" src="../../src/learn/main.js"></script>
 </body>
 </html>

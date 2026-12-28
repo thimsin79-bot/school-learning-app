@@ -4,6 +4,10 @@ import { defineConfig } from "@neon/config/v1";
 
 export default defineConfig({
   auth: true,
+  // Lesson pictures and audio. Private: read only through links the API signs.
+  buckets: {
+    lessons: {},
+  },
   functions: {
     schoolapi: {
       name: "school api",

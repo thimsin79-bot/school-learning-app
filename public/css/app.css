@@ -310,3 +310,26 @@ div.field > label, legend { display: block; padding: 0; margin-bottom: 0.25rem; 
 @media (min-width: 960px) {
   .create { position: sticky; top: 64px; max-height: calc(100vh - 76px); overflow-y: auto; }
 }
+
+/* Lesson editor */
+.sheet li.head { counter-increment: none; background: var(--field); }
+.sheet li.head::before, :lang(en) .sheet li.head::before { content: ''; }
+.sheet li.head strong { color: var(--uniform); font-weight: 700; }
+.field > textarea {
+  display: block;
+  width: 100%;
+  padding: 0.625rem 0.875rem;
+  border: 0;
+  border-bottom: 2px solid var(--ink-soft);
+  border-radius: 6px 6px 0 0;
+  background: var(--page);
+  font: inherit;
+  color: inherit;
+  resize: vertical;
+}
+textarea:focus-visible { outline: 3px solid var(--chalk-yellow); outline-offset: 2px; box-shadow: 0 0 0 2px var(--uniform-deep); }
+.media { display: grid; gap: 0.5rem; justify-items: start; }
+.media img { max-width: 100%; max-height: 14rem; border-radius: 6px; background: var(--page); }
+.media audio { width: 100%; }
+.media input[type='file'] { width: 100%; min-height: 44px; padding: 0.5rem; border-radius: 6px; background: var(--page); }
+.media .danger { margin-top: 0; }

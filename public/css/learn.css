@@ -1,0 +1,119 @@
+/* Student and parent pages. Subject tiles carry the first letter of the
+   subject, like the consonant chart on the login page.
+   body.young (K1 to Grade 2): bigger pictures, letters and buttons. */
+@import url('app.css');
+
+.learn { max-width: 60rem; margin: 0 auto; padding: 1.25rem var(--gutter) 3rem; }
+.learn:focus { outline: none; }
+.learn h2 { font-size: 1.375rem; }
+.learn h3 { margin: 1.5rem 0 0.625rem; font-size: 1.0625rem; line-height: 1.6; }
+.note { margin: 0.25rem 0 1.25rem; color: var(--ink-soft); }
+.learn > .error { color: var(--error); }
+.back { display: inline-flex; align-items: center; min-height: 44px; color: var(--uniform); font-weight: 600; text-underline-offset: 0.3em; }
+
+.children { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.25rem; }
+.children button {
+  display: grid;
+  flex: 1 1 9rem;
+  max-width: 18rem;
+  min-height: 3.5rem;
+  padding: 0.375rem 0.875rem;
+  border: 1px solid var(--uniform);
+  border-radius: 6px;
+  background: var(--page);
+  line-height: 1.5;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.children span { font-size: 0.9375rem; color: var(--ink-soft); }
+.children [aria-pressed='true'] { background: var(--uniform); color: #fff; }
+.children [aria-pressed='true'] span { color: #d5e0f5; }
+
+.letter {
+  display: grid;
+  place-items: center;
+  background: var(--uniform);
+  color: var(--chalk-yellow);
+  font-family: 'Moul', 'Noto Sans Khmer', sans-serif;
+  line-height: 1;
+}
+.subjects { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 0.875rem; }
+.subjects a {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  column-gap: 1rem;
+  min-height: 5.5rem;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--field);
+  color: inherit;
+  text-decoration: none;
+}
+.subjects .letter { grid-row: 1 / 3; font-size: 2rem; }
+.subjects strong { align-self: end; padding: 0.625rem 0.75rem 0 0; line-height: 1.5; }
+.subjects a:hover strong, .lessons a:hover strong { text-decoration: underline; text-underline-offset: 0.25em; }
+.progress { display: flex; align-items: center; gap: 0.625rem; padding: 0.25rem 0.75rem 0.625rem 0; font-size: 0.9375rem; color: var(--ink-soft); }
+progress { appearance: none; flex: 1; height: 0.5rem; border: 0; border-radius: 4px; background: #cddaf0; overflow: hidden; }
+progress::-webkit-progress-bar { background: #cddaf0; }
+progress::-webkit-progress-value { background: var(--uniform); }
+progress::-moz-progress-bar { background: var(--uniform); }
+
+.lessons { display: grid; gap: 0.625rem; margin: 0; padding: 0; list-style: none; }
+.lessons a {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.875rem;
+  min-height: 4rem;
+  padding-right: 0.75rem;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--field);
+  color: inherit;
+  text-decoration: none;
+}
+.lessons img, .lessons .letter { width: 5rem; height: 4rem; object-fit: cover; font-size: 1.5rem; }
+.lessons strong { padding: 0.375rem 0; line-height: 1.5; font-weight: 600; overflow-wrap: anywhere; }
+.lessons .tag { background: var(--page); }
+.lessons .tag.new { background: #cfeed6; }
+.lessons .tag.update { background: #fff1c9; }
+
+article { max-width: 42rem; }
+article img { display: block; width: 100%; height: auto; max-height: 26rem; object-fit: contain; margin: 0.75rem 0; border-radius: 8px; background: var(--field); }
+article audio[controls] { width: 100%; margin: 0.5rem 0; }
+article iframe { display: block; width: 100%; aspect-ratio: 16 / 9; height: auto; margin: 1rem 0; border: 0; border-radius: 8px; background: var(--ink); }
+.text p { margin: 0.875rem 0; white-space: pre-line; overflow-wrap: anywhere; }
+.finish { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; max-width: 42rem; margin-top: 1.5rem; }
+.finish > :is(a, button) {
+  flex: 1 1 12rem;
+  display: grid;
+  place-items: center;
+  min-height: 3.25rem;
+  padding: 0.25rem 1rem;
+  border: 1px solid var(--uniform);
+  border-radius: 6px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+.finish .main { background: var(--uniform); color: #fff; }
+.finish .main:hover { background: var(--uniform-deep); }
+.finish .main:disabled { opacity: 0.65; }
+.well-done { flex: 1 1 100%; margin: 0; padding: 0.75rem 1rem; border-radius: 8px; background: #e2f3e6; color: #14532d; font-weight: 600; }
+.listen { min-width: 12rem; min-height: 4rem; margin: 0.5rem 0; border: 0; border-radius: 8px; background: var(--chalk-yellow); font-size: 1.25rem; font-weight: 700; color: var(--ink); }
+
+/* K1 to Grade 2 */
+.young .learn { font-size: 1.25rem; }
+.young .subjects { grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); }
+.young .subjects a { grid-template-columns: minmax(0, 1fr); grid-template-rows: 7rem 1fr auto; }
+.young .subjects .letter { grid-row: 1; font-size: 3.5rem; }
+.young .subjects strong { padding: 0.75rem 0.75rem 0; }
+.young .progress { padding-left: 0.75rem; }
+.young .lessons { grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); }
+.young .lessons a { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 0 0.75rem; justify-items: start; align-content: start; height: 100%; }
+.young .lessons :is(img, .letter) { width: 100%; height: 9rem; font-size: 3.5rem; }
+.young .lessons strong { padding: 0.5rem 0.875rem; }
+.young .lessons .tag { margin-left: 0.875rem; }
+.young .text { font-size: 1.5rem; }
+.young .finish > :is(a, button) { min-height: 4rem; }

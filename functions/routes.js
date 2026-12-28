@@ -1,16 +1,10 @@
 // API routes. Each handler gets a database client that already runs as the
 // signed-in user, so Row Level Security applies to every query.
-// Handlers use only `rows`, so tests can run them on PGlite.
+import { many, one } from './db.js';
 import { ApiError } from './errors.js';
+import { LESSON_ROUTES } from './lessons.js';
 import { importStudents } from './student-import.js';
 import { date, isUuid, optionalText, optionalUuid, sex, studentCode, text, uuid } from './validate.js';
-
-const many = async (db, sql, params) => (await db.query(sql, params)).rows;
-const one = async (db, sql, params) => {
-  const row = (await db.query(sql, params)).rows[0];
-  if (!row) throw new ApiError(404, 'not_found');
-  return row;
-};
 
 // RLS already stops everyone else; this gives them a clear 403.
 const admin = (handler) => async (db, request) => {
@@ -338,6 +332,7 @@ const ROUTES = [
   ['DELETE', '/students/:id', admin(deleteStudent)],
   ['POST', '/students/:id/guardians', admin(addGuardian)],
   ['DELETE', '/guardians/:id', admin(deleteGuardian)],
+  ...LESSON_ROUTES,
 ];
 
 // Returns { handler, params } or null. ":id" matches only a uuid.

@@ -316,9 +316,9 @@ Every table has `id uuid`, `created_at` and `updated_at`. Use foreign keys, uniq
 
 ### Phase 3: Lessons
 
-- [ ] Units, lessons, image and audio upload
-- [ ] Student lesson page and progress
-- [ ] Load sample lessons for K1 and G1, Khmer and English
+- [x] Units, lessons, image and audio upload
+- [x] Student lesson page and progress
+- [x] Load sample lessons for K1 and G1, Khmer and English
 
 **Check:** works on a phone 360 px wide. Draft lessons are hidden from students.
 

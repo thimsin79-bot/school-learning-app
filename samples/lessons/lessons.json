@@ -1,0 +1,47 @@
+[
+  {
+    "level": "K1", "subject": "KHM", "unit_km": "គំរូ៖ អក្សរដំបូង", "unit_en": "Sample: First letters",
+    "lessons": [
+      { "title_km": "គំរូ៖ អក្សរ ក", "title_en": "Sample: The letter ក", "image": "letter-ka.png", "status": "published",
+        "body_km": "នេះជាអក្សរ ក។\n\nអានតាមគ្រូ ឬឪពុកម្ដាយ៖ ក។\n\nរកអក្សរ ក ក្នុងពាក្យ៖ កង់ កៅអី ក្រូច។",
+        "body_en": "This is the letter ក.\n\nSay it after your teacher or parent.\n\nFind ក in these words: កង់ (bicycle), កៅអី (chair), ក្រូច (orange)." },
+      { "title_km": "គំរូ៖ អក្សរ ខ (ព្រាង)", "title_en": "Sample: The letter ខ (draft)", "status": "draft",
+        "body_km": "មេរៀនព្រាង។ សិស្សមិនឃើញមេរៀននេះទេ។", "body_en": "A draft. Students cannot see this lesson." }
+    ]
+  },
+  {
+    "level": "K1", "subject": "PMATH", "unit_km": "គំរូ៖ រាប់លេខ", "unit_en": "Sample: Counting",
+    "lessons": [
+      { "title_km": "គំរូ៖ រាប់ ១ ដល់ ៣", "title_en": "Sample: Count from 1 to 3", "image": "count-3.png", "status": "published",
+        "body_km": "ចង្អុល ហើយរាប់៖ ១ ២ ៣។\n\nតើមានរង្វង់ប៉ុន្មាន?", "body_en": "Point and count: 1, 2, 3.\n\nHow many circles are there?" }
+    ]
+  },
+  {
+    "level": "K1", "subject": "SCI", "unit_km": "គំរូ៖ ពណ៌", "unit_en": "Sample: Colours",
+    "lessons": [
+      { "title_km": "គំរូ៖ ក្រហម លឿង ខៀវ", "title_en": "Sample: Red, yellow, blue", "image": "colours.png", "status": "published",
+        "body_km": "ក្រហម។ លឿង។ ខៀវ។\n\nរកវត្ថុពណ៌ក្រហមមួយ នៅក្នុងបន្ទប់។", "body_en": "Red. Yellow. Blue.\n\nFind something red in the room." }
+    ]
+  },
+  {
+    "level": "G1", "subject": "KHM", "unit_km": "គំរូ៖ ព្យញ្ជនៈ", "unit_en": "Sample: Consonants",
+    "lessons": [
+      { "title_km": "គំរូ៖ ក ខ គ ឃ ង", "title_en": "Sample: ក ខ គ ឃ ង", "image": "first-row.png", "status": "published",
+        "body_km": "អានតាមលំដាប់៖ ក ខ គ ឃ ង។\n\nសរសេរអក្សរនីមួយៗ ៣ ដង ក្នុងសៀវភៅ។", "body_en": "Read in order: ក ខ គ ឃ ង.\n\nWrite each letter 3 times in your notebook." }
+    ]
+  },
+  {
+    "level": "G1", "subject": "MATH", "unit_km": "គំរូ៖ បូកលេខ", "unit_en": "Sample: Adding",
+    "lessons": [
+      { "title_km": "គំរូ៖ ២ បូក ១", "title_en": "Sample: 2 plus 1", "image": "add-2-1.png", "status": "published",
+        "body_km": "មានរង្វង់ ២។ ថែម ១ ទៀត។\n\n២ + ១ = ៣\n\nសាកធ្វើ៖ ១ + ១ = ?", "body_en": "There are 2 circles. Add 1 more.\n\n2 + 1 = 3\n\nTry: 1 + 1 = ?" }
+    ]
+  },
+  {
+    "level": "G1", "subject": "SCI", "unit_km": "គំរូ៖ រុក្ខជាតិ", "unit_en": "Sample: Plants",
+    "lessons": [
+      { "title_km": "គំរូ៖ ផ្នែកនៃរុក្ខជាតិ", "title_en": "Sample: Parts of a plant", "image": "plant.png", "status": "published",
+        "body_km": "រុក្ខជាតិមាន ឫស ដើម ស្លឹក និងផ្កា។\n\nឫសស្រូបទឹកពីដី។\n\nគូររុក្ខជាតិមួយ ហើយសរសេរឈ្មោះផ្នែករបស់វា។", "body_en": "A plant has roots, a stem, leaves and a flower.\n\nThe roots take in water from the soil.\n\nDraw a plant and name its parts." }
+    ]
+  }
+]

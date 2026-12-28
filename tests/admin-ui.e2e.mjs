@@ -250,8 +250,16 @@ try {
   await Promise.all(Object.entries(want).map(async ([role, n]) => {
     const other = await open();
     await login(other, `pgtest-${role}`, PASSWORD);
-    await other.waitForFunction((r) => location.pathname.includes(`/${r}/`) && document.querySelectorAll('#students li').length > 0, {}, role);
-    const seen = await other.$$eval('#students li', (l) => l.length);
+    await other.waitForFunction((r) => location.pathname.includes(`/${r}/`) && !document.querySelector('#content').hidden, {}, role);
+    let seen;
+    if (role === 'teacher') {
+      await other.evaluate(() => { location.hash = 'students'; });
+      await other.waitForFunction(() => document.querySelectorAll('#list li').length > 0 && document.querySelector('.tabs [aria-current]').hash === '#students');
+      seen = await other.$$eval('#list li', (l) => l.length);
+    } else {
+      await other.waitForSelector('#content h2');
+      seen = await other.evaluate(async () => (await (await import('/src/api.js')).api('GET', '/learners')).length);
+    }
     check(`${role}: sees ${n}`, seen === n, seen);
     for (const area of ['admin', 'teacher', 'parent', 'student'].filter((a) => a !== role)) {
       await other.goto(`${BASE}/public/${area}/index.html`);

@@ -1,0 +1,205 @@
+// Student and parent pages: subjects, lessons and progress.
+// A parent opens lessons for a child, as planned for K1 to Grade 2.
+import { requireRole, signOut } from '../auth.js';
+import { api, apiGet } from '../api.js';
+import { applyLang, currentLang } from '../i18n.js';
+import { app, byId, el, errorKey, nameOf, num, t } from '../admin/ui.js';
+
+const role = document.body.dataset.role;
+const YOUNG = ['K1', 'K2', 'K3', 'G1', 'G2']; // big pictures and buttons, little text
+const $ = (id) => document.getElementById(id);
+let learners = [];
+let learner = null;
+let lessons = [];
+let lesson = null;
+let state = 'loading'; // loading, ready, or an error key
+let turn = 0;
+
+// Rows grouped by a key, in order. (Map.groupBy is missing in older phones.)
+function groupBy(rows, key) {
+  const groups = new Map();
+  for (const row of rows) groups.set(row[key], [...(groups.get(row[key]) ?? []), row]);
+  return [...groups.values()];
+}
+const titleOf = (row) => nameOf({ name_km: row.title_km, name_en: row.title_en });
+const subjectName = (row) => nameOf({ name_km: row.subject_km, name_en: row.subject_en });
+const place = () => {
+  const [view, id] = window.location.hash.slice(1).split('/');
+  return { view, id };
+};
+const doneOf = (rows) => rows.filter((l) => l.progress === 'completed').length;
+const progress = (rows) => el('span', { class: 'progress' },
+  el('progress', { max: String(rows.length), value: String(doneOf(rows)), 'aria-label': t('lessons_done') }),
+  el('span', {}, `${num(doneOf(rows))}/${num(rows.length)}`));
+const back = (href, label) => el('a', { class: 'back', href }, label);
+
+function draw() {
+  const root = $('content');
+  document.body.classList.toggle('young', YOUNG.includes(learner?.level_code));
+  const { view, id } = place();
+  if (state === 'loading') root.replaceChildren(el('p', { class: 'note', role: 'status' }, t('loading')));
+  else if (state !== 'ready') {
+    root.replaceChildren(el('p', { class: 'note', role: 'status' }, t(state)),
+      el('button', { type: 'button', class: 'plain', onclick: load }, t('retry')));
+  } else if (!learners.length) root.replaceChildren(el('p', { class: 'note' }, t(`empty_${role}`)));
+  else if (view === 'lesson' && lesson) root.replaceChildren(...lessonView());
+  else if (view === 'subject' && lessons.some((l) => l.subject_id === id)) root.replaceChildren(...subjectView(id));
+  else root.replaceChildren(...homeView());
+}
+
+function homeView() {
+  const bySubject = groupBy(lessons, 'subject_id');
+  return [
+    learners.length > 1 && el('div', { class: 'children', role: 'group', 'aria-label': t('choose_child') }, learners.map((s) => el('button', {
+      type: 'button', 'aria-pressed': String(s.id === learner.id), onclick: () => choose(s.id),
+    }, el('strong', {}, nameOf(s)), el('span', {}, s.class_name ?? t('no_class'))))),
+    el('h2', {}, nameOf(learner)),
+    el('p', { class: 'note' }, learner.class_name
+      ? `${t('class')} ${learner.class_name}${lessons.length ? `, ${t('lessons_done')} ${num(doneOf(lessons))}/${num(lessons.length)}` : ''}`
+      : t('no_class_yet')),
+    learner.class_name && !lessons.length && el('p', { class: 'note' }, t('no_lessons')),
+    el('div', { class: 'subjects' }, bySubject.map((rows) => el('a', { href: `#subject/${rows[0].subject_id}` },
+      el('span', { class: 'letter', 'aria-hidden': 'true' }, [...subjectName(rows[0])][0]),
+      el('strong', {}, subjectName(rows[0])),
+      progress(rows)))),
+  ].filter(Boolean);
+}
+
+function subjectView(id) {
+  const rows = lessons.filter((l) => l.subject_id === id);
+  return [
+    back('#', t('home')),
+    el('h2', {}, subjectName(rows[0])),
+    ...groupBy(rows, 'unit_id').flatMap((unit) => [
+      el('h3', {}, `${t('unit_no')}${num(unit[0].unit_number)} ${nameOf({ name_km: unit[0].unit_km, name_en: unit[0].unit_en })}`),
+      el('ul', { class: 'lessons' }, unit.map((l) => el('li', {}, el('a', { href: `#lesson/${l.id}` },
+        l.image_url ? el('img', { src: l.image_url, alt: '', loading: 'lazy' }) : el('span', { class: 'letter', 'aria-hidden': 'true' }, [...titleOf(l).replace(/^.*[:៖]\s*/, '')][0]),
+        el('strong', {}, titleOf(l)),
+        l.progress && el('span', { class: `tag ${l.progress === 'completed' ? 'new' : 'update'}` }, t(l.progress === 'completed' ? 'done' : 'started')))))),
+    ]),
+  ];
+}
+
+function listenButton(url) {
+  const audio = el('audio', { src: url, preload: 'none' });
+  const node = el('button', { type: 'button', class: 'listen', onclick: () => {
+    if (audio.paused) audio.play().catch(() => { node.textContent = t('err_server'); });
+    else audio.pause();
+  } }, t('listen'));
+  audio.addEventListener('play', () => { node.textContent = t('stop'); });
+  audio.addEventListener('pause', () => { node.textContent = t('listen'); audio.currentTime = 0; });
+  return el('div', {}, node, audio);
+}
+
+function lessonView() {
+  const text = (app.lang === 'en' ? lesson.body_en || lesson.body_km : lesson.body_km || lesson.body_en).trim();
+  const rows = lessons.filter((l) => l.subject_id === lesson.subject_id);
+  const next = rows[rows.findIndex((l) => l.id === lesson.id) + 1];
+  const done = lesson.progress === 'completed';
+  const young = YOUNG.includes(learner.level_code);
+  return [
+    back(`#subject/${lesson.subject_id}`, subjectName(rows[0] ?? {})),
+    el('article', {},
+      lesson.is_sample && el('span', { class: 'tag' }, t('sample')),
+      el('h2', {}, titleOf(lesson)),
+      lesson.image_url && el('img', { src: lesson.image_url, alt: titleOf(lesson) }),
+      lesson.audio_url && (young ? listenButton(lesson.audio_url) : el('audio', { src: lesson.audio_url, controls: true, preload: 'none' })),
+      el('div', { class: 'text' }, text ? text.split(/\n\s*\n/).map((p) => el('p', {}, p)) : null),
+      lesson.video_url && el('iframe', {
+        src: `https://www.youtube-nocookie.com/embed/${lesson.video_url.slice(-11)}`, title: t('video'), loading: 'lazy',
+        allow: 'fullscreen; picture-in-picture', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin',
+      })),
+    el('div', { class: 'finish' },
+      done ? el('p', { class: 'well-done', role: 'status' }, t('well_done')) : el('button', { type: 'button', id: 'done-btn', class: 'main', onclick: finish }, t('done_button')),
+      next && el('a', { class: done ? 'main' : 'plain', href: `#lesson/${next.id}` }, t('next_lesson'))),
+    el('p', { id: 'finish-error', class: 'error', role: 'alert' }),
+  ];
+}
+
+const record = (status) => api('PUT', `/learners/${learner.id}/lessons/${lesson.id}`, { status });
+function remember(status) {
+  lesson.progress = status;
+  const row = byId(lessons, lesson.id);
+  if (row) row.progress = status;
+}
+
+async function finish(event) {
+  const node = event.currentTarget;
+  node.disabled = true;
+  try {
+    await record('completed');
+    remember('completed');
+    draw();
+    document.querySelector('.finish').scrollIntoView({ block: 'nearest' });
+  } catch (err) {
+    node.disabled = false;
+    $('finish-error').textContent = t(errorKey(err));
+  }
+}
+
+function choose(id) {
+  learner = byId(learners, id);
+  sessionStorage.setItem('learner', id);
+  load();
+}
+
+async function load() {
+  turn += 1;
+  const mine = turn;
+  state = 'loading';
+  lesson = null;
+  draw();
+  try {
+    if (!learners.length) learners = await apiGet('/learners');
+    learner ??= byId(learners, sessionStorage.getItem('learner')) ?? learners[0] ?? null;
+    const { view, id } = place();
+    if (learner) {
+      const [list, one] = await Promise.all([
+        apiGet(`/learners/${learner.id}/lessons`),
+        view === 'lesson' ? apiGet(`/learners/${learner.id}/lessons/${id}`).catch((err) => {
+          if (err.code === 'not_found') return null; // draft again, or deleted
+          throw err;
+        }) : null,
+      ]);
+      if (mine !== turn) return;
+      lessons = list;
+      lesson = one;
+    }
+    state = 'ready';
+  } catch (err) {
+    if (mine !== turn) return;
+    state = err.code === 'network' ? 'error_data' : errorKey(err);
+  }
+  draw();
+  if (lesson && !lesson.progress) {
+    record('started').then(() => { if (mine === turn && !lesson.progress) remember('started'); }, (err) => console.error(err));
+  }
+}
+
+async function setLang(lang) {
+  app.dict = await applyLang(lang);
+  app.lang = lang;
+  document.title = t(`role_${role}`);
+  $('lang-km').classList.toggle('active', lang === 'km');
+  $('lang-en').classList.toggle('active', lang === 'en');
+}
+for (const lang of ['km', 'en']) {
+  $(`lang-${lang}`).addEventListener('click', async () => {
+    await setLang(lang);
+    draw();
+    $(`lang-${lang === 'km' ? 'en' : 'km'}`).focus();
+  });
+}
+$('logout-btn').addEventListener('click', () => { sessionStorage.removeItem('learner'); signOut(); });
+window.addEventListener('hashchange', () => {
+  window.scrollTo(0, 0);
+  load().then(() => $('content').focus({ preventScroll: true }));
+});
+
+await setLang(currentLang());
+const current = await requireRole(role);
+if (current) {
+  $('user-name').textContent = current.user.name || current.user.email;
+  $('content').hidden = false;
+  await load();
+}
