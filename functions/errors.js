@@ -26,6 +26,11 @@ const DB_ERRORS = {
   SC004: [400, 'no_scores'],
   SC005: [400, 'no_test'],
   SC006: [409, 'month_locked'],
+  SC007: [409, 'results_locked'],
+  SC008: [400, 'reason_missing'],
+  SC009: [409, 'status_changed'],
+  SC010: [409, 'not_complete'],
+  SC011: [400, 'score_needed'],
 };
 
 export function toApiError(err) {

@@ -1,8 +1,8 @@
-// Monthly and semester scores, and averages. Row Level Security decides who sees and changes what; the
+// Monthly and semester scores. Row Level Security decides who sees and changes what; the
 // database also checks the maximum, the class, and writes who changed a score.
 import { many, one } from './db.js';
 import { ApiError } from './errors.js';
-import { isUuid } from './validate.js';
+import { isUuid, optionalText } from './validate.js';
 
 const MAX_ROWS = 500;
 const STATUSES = ['scored', 'absent', 'exempt'];
@@ -11,7 +11,8 @@ const VERSION = `to_char(s.updated_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:
 
 // This year's classes of the signed-in teacher, with the subjects they may see.
 const scoreClasses = (db) => many(db, `
-  select c.id, c.name, public.can_view_averages(c.id) as can_average,
+  select c.id, c.name, exists (select 1 from public.result_periods r where r.class_id = c.id and r.status = 'published')
+      or public.can_view_averages(c.id) as has_results,
     coalesce((select json_agg(json_build_object('id', t.id, 'semester', t.semester, 'test_months', t.test_months,
                 'start_date', t.start_date::text, 'end_date', t.end_date::text) order by t.semester)
               from public.terms t where t.academic_year_id = c.academic_year_id), '[]') as terms,
@@ -36,6 +37,7 @@ const scoreClasses = (db) => many(db, `
 async function findSheet(db, { id, subject, term, month = null }) {
   const sheet = await one(db, `
     select public.can_view_scores(c.id, $2) as can_view, public.can_enter_scores(c.id, $2) as can_edit, a.id,
+           public.test_locked(c.id, t.id, $4::smallint) as locked, public.is_admin() as is_admin,
            $4::smallint is null or $4 = any(t.test_months) as has_test,
            coalesce(a.max_score, public.score_max(c.id, $2))::float8 as max_score
     from public.classes c
@@ -46,14 +48,16 @@ async function findSheet(db, { id, subject, term, month = null }) {
   if (!sheet.can_view) throw new ApiError(403, 'forbidden');
   if (sheet.max_score === null) throw new ApiError(400, 'no_scores');
   if (!sheet.has_test) throw new ApiError(400, 'no_test');
-  return sheet;
+  // After locking only an admin changes scores, with a reason.
+  return { ...sheet, can_edit: sheet.can_edit && (!sheet.locked || sheet.is_admin) };
 }
 
 async function readScores(db, { params }) {
-  const { id, max_score, can_edit } = await findSheet(db, params);
+  const { id, max_score, can_edit, locked } = await findSheet(db, params);
   return {
     max_score,
     can_edit,
+    locked,
     rows: await many(db, `
       select st.id, st.student_code, st.full_name_km, st.full_name_en, s.score::float8 as score,
              coalesce(s.status, 'scored') as status,
@@ -81,7 +85,10 @@ async function saveScores(db, { params, body }) {
     throw new ApiError(400, 'invalid');
   }
   const sheet = await findSheet(db, params);
-  if (!sheet.can_edit) throw new ApiError(403, 'forbidden');
+  if (!sheet.can_edit) throw sheet.locked ? new ApiError(409, 'results_locked') : new ApiError(403, 'forbidden');
+  const reason = optionalText(body.reason, 200);
+  if (sheet.locked && !reason) throw new ApiError(400, 'reason_missing');
+  await db.query("select set_config('app.score_reason', $1, true)", [reason ?? '']); // for the history
   const bad = rows.filter((r) => !isScore(r, sheet.max_score));
   if (bad.length) throw new ApiError(400, 'bad_score', bad.map((r) => r.student_id));
 
@@ -107,44 +114,10 @@ async function saveScores(db, { params, body }) {
   return { saved: rows.length };
 }
 
-// Averages of one class for the whole year (BUILD-APP.md section 6):
-//   semester = (average of the monthly averages + exam average) / 2
-//   year     = (semester 1 + semester 2) / 2, pass from 5
-// An average stays null until everything it needs is entered. Comparing uses the
-// full number; the texts sent to the browser are rounded to 2 decimals.
-async function classAverages(db, { params }) {
-  const { ok } = await one(db, 'select public.can_view_averages(id) as ok from public.classes where id = $1', [params.id]);
-  if (!ok) throw new ApiError(403, 'forbidden');
-  return many(db, `
-    with periods as (select * from public.period_averages($1)),
-    parts as (
-      select p.student_id, p.term_id, sum(p.missing)::int as missing,
-        -- A month where the student is exempt from everything has no average and is left out.
-        case when sum(p.missing) filter (where p.month is not null) = 0 then avg(p.average) filter (where p.month is not null) end as monthly,
-        max(p.average) filter (where p.month is null) as exam,
-        json_object_agg(coalesce(p.month::text, 'exam'),
-          json_build_object('average', round(p.average, 2)::text, 'missing', p.missing)) as periods
-      from periods p group by p.student_id, p.term_id
-    ),
-    semesters as (select *, (monthly + exam) / 2 as average from parts),
-    years as (
-      select student_id, case when count(average) = 2 then round(avg(average), 10) end as average
-      from semesters group by student_id
-    )
-    select st.id, st.student_code, st.full_name_km, st.full_name_en,
-      round(y.average, 2)::text as year, y.average >= 5 as pass,
-      (select json_object_agg(s.term_id, json_build_object('periods', s.periods, 'missing', s.missing,
-         'monthly', round(s.monthly, 2)::text, 'average', round(s.average, 2)::text))
-       from semesters s where s.student_id = st.id) as terms
-    from years y join public.students st on st.id = y.student_id
-    order by st.student_code`, [params.id]);
-}
-
 export const SCORE_ROUTES = [
   ['GET', '/scores/classes', scoreClasses],
   ['GET', '/classes/:id/scores/:subject/:term', readScores],
   ['PUT', '/classes/:id/scores/:subject/:term', saveScores],
   ['GET', '/classes/:id/scores/:subject/:term/:month', readScores],
   ['PUT', '/classes/:id/scores/:subject/:term/:month', saveScores],
-  ['GET', '/classes/:id/averages', classAverages],
 ];

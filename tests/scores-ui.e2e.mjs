@@ -23,6 +23,8 @@ const currentBefore = (await db.query(`select id from academic_years where is_cu
   ?? (await db.query(`select id from academic_years where name = 'TEST 2026-2027'`)).rows[0]?.id;
 async function cleanUp() {
   const sheets = `select a.id from assessments a join classes c on c.id = a.class_id where c.name like 'PGS %'`;
+  await db.query(`delete from results where result_period_id in (select p.id from result_periods p join classes c on c.id = p.class_id where c.name like 'PGS %')`);
+  await db.query(`delete from result_periods where class_id in (select id from classes where name like 'PGS %')`);
   await db.query(`delete from score_audit where score_id in (select id from scores where assessment_id in (${sheets}))`);
   await db.query(`delete from scores where assessment_id in (${sheets})`);
   await db.query(`delete from assessments where id in (${sheets})`);
@@ -118,6 +120,7 @@ try {
   await admin.evaluate(async (password) => {
     const { createAccount } = await import('/src/auth.js');
     for (const n of ['math', 'home']) await createAccount({ name: `PGS ${n}`, username: `pgs-${n}`, password, role: 'teacher' });
+    for (const role of ['student', 'parent']) await createAccount({ name: `PGS ${role}`, username: `pgs-${role}`, password, role });
   }, PASSWORD);
   await db.query(`insert into classes (academic_year_id, level_id, track_id, name, homeroom_teacher_id)
     select $1, l.id, t.id, v.name, case when v.name = 'PGS 7A' then u.id end from levels l, tracks t, neon_auth."user" u,
@@ -129,6 +132,10 @@ try {
     select 'PGS-' || lpad(n::text, 2, '0'), 'តេស្ត សិស្ស ' || n, 'Test Student ' || n, 'F', '2014-03-05' from generate_series(1, 12) n`);
   await db.query(`insert into enrollments (student_id, class_id, academic_year_id) select s.id, c.id, $1 from students s
     join classes c on c.name = case when s.student_code <= 'PGS-10' then 'PGS 7A' else 'PGS 8A' end where s.student_code like 'PGS-%'`, [year]);
+
+  await db.query(`update students set auth_user_id = u.id from neon_auth."user" u where student_code = 'PGS-01' and u.email = 'pgs-student@school.invalid'`);
+  await db.query(`insert into student_guardians (student_id, parent_user_id) select s.id, u.id from students s, neon_auth."user" u
+    where s.student_code = 'PGS-01' and u.email = 'pgs-parent@school.invalid'`);
 
   // Admin sets the maximum
   await admin.reload();
@@ -276,17 +283,32 @@ try {
   await title(math, 'តុលា');
   check('monthly: the same after opening again', (await boxes(math)).slice(0, 4).join('|') === '16|||10' && await statuses() === 'scored,absent,exempt,scored', await statuses());
   await layout(math, 'monthly scores');
-  await go(math, 'averages');
-  check('averages: a subject teacher sees none', await math.$('.averages') === null && await math.$('#list .note') !== null);
+  await go(math, 'results');
+  check('results: a subject teacher sees none before publishing', await math.$('.averages') === null && await math.$('#list .note') !== null);
 
-  // The homeroom teacher sees averages; every subject of student 1 gets 8 of 10
-  const cells = () => home.$$eval('.averages tbody tr', (l) => [...l[0].querySelectorAll('td')].map((e) => e.textContent));
+  // The homeroom teacher sees drafts. Points of 10 for students 1, 2, 3 and the rest: 8, 9, 8, 5
+  const cells = (page, i = 0) => page.$$eval('.averages tbody tr', (l, n) => [...l[n].querySelectorAll('td')].map((e) => e.textContent).join(), i);
+  const openResults = async (page, period) => {
+    await go(page, 'results');
+    await choose(page, '#result-class', 'PGS 7A');
+    await ready(page);
+    await page.$eval('#result-period', (e, w) => {
+      e.value = [...e.options].find((o) => o.textContent === w).value;
+      e.dispatchEvent(new Event('change', { bubbles: true }));
+    }, period);
+    await page.waitForFunction((w) => document.querySelector('#panel h2')?.textContent.endsWith(w), {}, period);
+    await ready(page);
+  };
   await home.reload();
   await ready(home);
-  await go(home, 'averages');
-  await choose(home, '#average-term', 'ទី១');
-  await title(home, 'ឆមាសទី១');
-  check('averages: missing subjects are counted, no average yet', /^ខ្វះ/.test((await cells())[0]) && (await cells()).at(-1) === '–', await cells());
+  await openResults(home, 'ឆមាសទី១');
+  check('results: missing subjects are counted, no average yet', /^ខ្វះ/.test(await cells(home)) && (await cells(home)).endsWith('–,–,–'), await cells(home));
+  check('results: the homeroom teacher has no lock button', await home.$('.status-bar button') === null);
+  await openResults(admin, 'ឆមាសទី១');
+  await admin.click('#do-lock');
+  await admin.waitForSelector('#panel .result.error');
+  check('results: an incomplete semester cannot be locked', (await admin.$eval('#panel .result', (e) => e.textContent)).includes('នៅខ្វះពិន្ទុ'));
+  await layout(admin, 'results refused');
   const filled = await admin.evaluate(async () => {
     const { api } = await import('/src/api.js');
     const klass = (await api('GET', '/scores/classes')).find((c) => c.name === 'PGS 7A');
@@ -295,7 +317,7 @@ try {
         for (const test of [...term.test_months.map((m) => `/${m}`), '']) {
           const path = `/classes/${klass.id}/scores/${s.id}/${term.id}${test}`;
           const sheet = await api('GET', path);
-          await api('PUT', path, { scores: [{ student_id: sheet.rows[0].id, score: sheet.max_score * 0.8, seen: sheet.rows[0].changed_at }] });
+          await api('PUT', path, { scores: sheet.rows.map((r, i) => ({ student_id: r.id, score: sheet.max_score * ([8, 9, 8][i] ?? 5) / 10, seen: r.changed_at })) });
         }
       }
     }));
@@ -303,16 +325,76 @@ try {
   });
   await home.reload();
   await ready(home);
-  await choose(home, '#average-term', 'ទី១');
-  await title(home, 'ឆមាសទី១');
-  check(`averages: ${filled} subjects at 8 of 10, mathematics out of 20 too`, (await cells()).join() === '៨.០០,៨.០០,៨.០០,៨.០០,៨.០០', await cells());
-  check('averages: no stray words', !/false|null|undefined/.test(await home.$eval('.desk', (e) => e.innerText)));
-  await home.evaluate(() => window.scrollTo(0, 400));
-  await layout(home, 'averages');
-  await choose(home, '#average-term', 'ពេញ');
-  await title(home, 'ពេញមួយឆ្នាំ');
-  check('averages: the year and pass', (await cells()).join() === '៨.០០,៨.០០,៨.០០,ជាប់', await cells());
-  await layout(home, 'averages year');
+  await openResults(home, 'ឆមាសទី១');
+  const wanted = ['៨.០០,៨.០០,៨.០០,៨.០០,៨.០០,២,B', '៩.០០,៩.០០,៩.០០,៩.០០,៩.០០,១,A', '៨.០០,៨.០០,៨.០០,៨.០០,៨.០០,២,B', '៥.០០,៥.០០,៥.០០,៥.០០,៥.០០,៤,E'];
+  const got = await Promise.all([0, 1, 2, 3].map((i) => cells(home, i)));
+  check(`results: ${filled} subjects, mathematics out of 20 too; ranks 2, 1, 2, 4`, got.join('|') === wanted.join('|'), got);
+  check('results: no stray words', !/false|null|undefined/.test(await home.$eval('.desk', (e) => e.innerText)));
+  await layout(home, 'results');
+
+  // The admin locks and publishes; nobody else sees it before
+  const [kid, parent] = await Promise.all(['student', 'parent'].map((role) => login(`pgs-${role}`, PASSWORD)));
+  const learnerHome = (page) => page.waitForFunction(() => document.querySelector('.learn h2'));
+  await Promise.all([learnerHome(kid), learnerHome(parent)]);
+  const step = async (button, words) => {
+    await admin.click(`#do-${button}`);
+    await admin.waitForFunction((w) => document.querySelector('.status-bar .tag')?.textContent === w, {}, words);
+  };
+  await openResults(admin, 'ឆមាសទី១');
+  await step('lock', 'បានចាក់សោ');
+  await kid.reload();
+  await learnerHome(kid);
+  check('student: locked results are not shown', await kid.$('.results-link') === null);
+  await step('publish_results', 'បានផ្សាយ');
+  await layout(admin, 'results published');
+  for (const [name, page] of [['student', kid], ['parent', parent]]) {
+    await page.reload();
+    await page.waitForSelector('.results-link');
+    await page.click('.results-link');
+    await page.waitForSelector('.results li');
+    const words = await page.$$eval('.results li', (l) => l.map((e) => e.innerText.replace(/\s+/g, ' ')));
+    check(`${name}: own average, rank and grade only`, words.length === 1 && ['ឆមាសទី១', '៨.០០', '២/១០', 'B'].every((w) => words[0].includes(w)), words);
+    await layout(page, `${name} results`);
+  }
+  await math.reload();
+  await ready(math);
+  await openResults(math, 'ឆមាសទី១');
+  check('results: a subject teacher sees the published list, without its parts', await cells(math, 1) === '៩.០០,១,A', await cells(math, 1));
+
+  // Locked scores
+  const openOctober = async (page) => {
+    await go(page, 'scores');
+    await choose(page, '#score-class', 'PGS 7A');
+    await ready(page);
+    await choose(page, '#score-subject', 'គណិតវិទ្យា');
+    await ready(page);
+    await choose(page, '#score-period', 'តុលា');
+    await title(page, 'គណិតវិទ្យា, តុលា');
+  };
+  await openOctober(math);
+  check('locked: the teacher can only read', await math.$('.score input') === null && (await math.$eval('.scores caption', (e) => e.textContent)).includes('បានចាក់សោ'));
+  await openOctober(admin);
+  await type(admin, 0, '20');
+  await admin.click('#panel .main');
+  check('locked: the admin must give a reason', await admin.waitForSelector('[data-field=reason] .field-error').then(() => true, () => false));
+  await admin.type('#f-reason', 'Marked again');
+  await layout(admin, 'locked scores');
+  check('locked: saved with a reason', !(await saved(admin)).error && (await db.query(`select 1 from score_audit where reason = 'Marked again'`)).rowCount === 1);
+  await openResults(admin, 'ឆមាសទី១');
+  check('locked: the published average follows', (await cells(admin)).includes('៨.០៥,២'), await cells(admin));
+  await openResults(admin, 'ពេញមួយឆ្នាំ');
+  check('results: the year and pass', (await cells(admin)).endsWith('ជាប់'), await cells(admin));
+  await layout(admin, 'results year');
+  await openResults(admin, 'ឆមាសទី១');
+  await step('unpublish', 'បានចាក់សោ');
+  await step('unlock', 'ព្រាង');
+  await math.reload();
+  await ready(math);
+  await openOctober(math);
+  check('unlocked: the teacher can enter scores again', await math.$('.score input') !== null);
+  await go(admin, 'years');
+  await pressRow(admin, 'PGS 2026', 'button.pick');
+  await admin.waitForSelector('[name=s1_m10]');
   await admin.click('[name=s1_m10]');
   check('months: a month with scores cannot be removed', (await saved(admin)).error);
 

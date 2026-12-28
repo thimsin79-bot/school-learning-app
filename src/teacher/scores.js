@@ -6,7 +6,7 @@ import { app, byId, canLeave, el, form, nameOf, num, save, select, t } from '../
 export const wide = true;
 let classes = [];
 let choice = {}; // { klass, subject, term } ids, and period: a month number or 'exam'
-let sheet = null; // { max_score, can_edit, rows }
+let sheet = null; // { max_score, can_edit, locked, rows }
 let loads = 0; // ignores answers for a choice the user has moved on from
 
 const fieldOf = (studentId) => `score-${studentId}`;
@@ -65,11 +65,14 @@ const shown = (row) => {
   return row.score === null ? t('not_entered') : num(row.score);
 };
 
+// The admin chooses a year in the menu, but scores belong to the current one.
+export const otherYear = () => app.setup.years && !byId(app.setup.years, app.yearId)?.is_current;
+
 export function render(left, panel) {
   const klass = byId(classes, choice.klass);
   const heading = el('div', { class: 'register-head' }, el('h2', {}, t('scores')));
-  if (!klass) {
-    left.append(heading, el('p', { class: 'note' }, t('no_score_classes')));
+  if (!klass || otherYear()) {
+    left.append(heading, el('p', { class: 'note' }, t(otherYear() ? 'current_year_only' : 'no_score_classes')));
     panel.hidden = true;
     return;
   }
@@ -93,7 +96,7 @@ export function render(left, panel) {
     return;
   }
 
-  const { max_score: max, can_edit: canEdit, rows } = sheet;
+  const { max_score: max, can_edit: canEdit, locked, rows } = sheet;
   const entered = rows.filter((r) => r.score !== null || r.status !== 'scored').length;
   const test = choice.period === 'exam' ? t('semester_exam') : t(`month_${choice.period}`);
   const title = `${klass.name}, ${nameOf(byId(klass.subjects, choice.subject))}, ${test}`;
@@ -101,7 +104,7 @@ export function render(left, panel) {
     el('caption', {},
       el('span', {}, `${t('entered')} ${num(entered)}/${num(rows.length)}`),
       el('span', {}, `${t('max_score')} ${num(max)}`),
-      el('span', {}, t(canEdit ? 'score_hint' : 'view_only_hint'))),
+      el('span', {}, t(locked ? 'locked_hint' : canEdit ? 'score_hint' : 'view_only_hint'))),
     el('thead', {}, el('tr', {}, ['student', 'score', 'last_change'].map((k) => el('th', { scope: 'col' }, t(k))))),
     el('tbody', {}, rows.map((r) => el('tr', {},
       el('th', { scope: 'row', id: `name-${r.id}` }, el('strong', {}, nameOf(r)), el('small', {}, r.student_code)),
@@ -125,11 +128,12 @@ export function render(left, panel) {
   panel.append(form({
     key: `scores:${path()}`,
     title,
-    body: table,
-    fields: rows.map((r) => ({
+    body: [table, locked && el('div', { class: 'field reason', 'data-field': 'reason' }, el('label', { for: 'f-reason' }, t('reason')),
+      el('input', { type: 'text', id: 'f-reason', name: 'reason', maxlength: 200, autocomplete: 'off' }))],
+    fields: [...rows.map((r) => ({
       name: fieldOf(r.id),
       check: (value) => (readScore(value, max) === undefined ? 'err_bad_score' : null),
-    })),
+    })), locked && { name: 'reason', required: true }],
     rowField: fieldOf,
     // Someone else was faster: show their score and name, and keep what was typed here.
     onRefused: (code) => { if (code === 'score_conflict') app.refresh(); },
@@ -137,7 +141,7 @@ export function render(left, panel) {
       const changed = rows
         .map((r) => ({ student_id: r.id, score: readScore(values[fieldOf(r.id)], max), status: values[statusOf(r.id)], seen: r.changed_at }))
         .filter((r, i) => r.score !== rows[i].score || r.status !== rows[i].status);
-      if (changed.length) await api('PUT', path(), { scores: changed });
+      if (changed.length) await api('PUT', path(), { scores: changed, reason: values.reason });
     }),
   }));
 }

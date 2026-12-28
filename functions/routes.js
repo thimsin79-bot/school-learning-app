@@ -3,6 +3,7 @@
 import { many, one } from './db.js';
 import { ApiError } from './errors.js';
 import { LESSON_ROUTES } from './lessons.js';
+import { RESULT_ROUTES } from './results.js';
 import { SCORE_ROUTES } from './scores.js';
 import { importStudents } from './student-import.js';
 import { date, isUuid, optionalText, optionalUuid, sex, studentCode, text, uuid } from './validate.js';
@@ -369,6 +370,7 @@ const ROUTES = [
   ['DELETE', '/guardians/:id', admin(deleteGuardian)],
   ...LESSON_ROUTES,
   ...SCORE_ROUTES,
+  ...RESULT_ROUTES,
 ];
 
 // Returns { handler, params } or null. ":month" matches 1 to 12, other names only a uuid.

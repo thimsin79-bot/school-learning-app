@@ -5,10 +5,12 @@ import * as lessons from './lessons.js';
 import { start } from './shell.js';
 import * as students from './students.js';
 import * as subjects from './subjects.js';
+import * as results from '../teacher/results.js';
+import * as scores from '../teacher/scores.js';
 import * as years from './years.js';
 
 await start({
   role: 'admin',
-  pages: { students, classes, subjects, lessons, years, accounts },
+  pages: { students, classes, subjects, lessons, scores, results, years, accounts },
   loadSetup: () => apiGet('/setup'),
 });

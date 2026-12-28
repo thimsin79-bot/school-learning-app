@@ -12,6 +12,7 @@ let learners = [];
 let learner = null;
 let lessons = [];
 let lesson = null;
+let results = []; // published results of the learner, newest first
 let state = 'loading'; // loading, ready, or an error key
 let turn = 0;
 
@@ -44,6 +45,7 @@ function draw() {
   } else if (!learners.length) root.replaceChildren(el('p', { class: 'note' }, t(`empty_${role}`)));
   else if (view === 'lesson' && lesson) root.replaceChildren(...lessonView());
   else if (view === 'subject' && lessons.some((l) => l.subject_id === id)) root.replaceChildren(...subjectView(id));
+  else if (view === 'results') root.replaceChildren(...resultsView());
   else root.replaceChildren(...homeView());
 }
 
@@ -57,11 +59,36 @@ function homeView() {
     el('p', { class: 'note' }, learner.class_name
       ? `${t('class')} ${learner.class_name}${lessons.length ? `, ${t('lessons_done')} ${num(doneOf(lessons))}/${num(lessons.length)}` : ''}`
       : t('no_class_yet')),
+    results.length > 0 && el('a', { class: 'plain results-link', href: '#results' }, t('results')),
     learner.class_name && !lessons.length && el('p', { class: 'note' }, t('no_lessons')),
     el('div', { class: 'subjects' }, bySubject.map((rows) => el('a', { href: `#subject/${rows[0].subject_id}` },
       el('span', { class: 'letter', 'aria-hidden': 'true' }, [...subjectName(rows[0])][0]),
       el('strong', {}, subjectName(rows[0])),
       progress(rows)))),
+  ].filter(Boolean);
+}
+
+const periodName = (r) => {
+  if (r.kind === 'year') return t('whole_year');
+  return r.kind === 'month' ? `${t(`month_${r.month}`)}, ${t(`semester_${r.semester}`)}` : t(`semester_${r.semester}`);
+};
+
+function resultsView() {
+  return [
+    back('#', t('home')),
+    el('h2', {}, `${t('results')}: ${nameOf(learner)}`),
+    !results.length && el('p', { class: 'note' }, t('no_results')),
+    ...groupBy(results, 'year_name').flatMap((rows) => [
+      el('h3', {}, `${t('year')} ${rows[0].year_name}, ${t('class')} ${rows[0].class_name}`),
+      el('ul', { class: 'results' }, rows.map((r) => el('li', {},
+        el('strong', {}, periodName(r)),
+        el('dl', {}, [
+          [t('average'), r.average ? num(r.average) : '–'],
+          [t('rank'), r.rank ? `${num(r.rank)}/${num(r.student_count)}` : '–'],
+          [t('grade'), r.grade ?? '–'],
+          r.pass !== null && [t('result'), t(r.pass ? 'pass' : 'fail')],
+        ].filter(Boolean).map(([name, value]) => el('div', {}, el('dt', {}, name), el('dd', {}, value))))))),
+    ]),
   ].filter(Boolean);
 }
 
@@ -154,8 +181,9 @@ async function load() {
     learner ??= byId(learners, sessionStorage.getItem('learner')) ?? learners[0] ?? null;
     const { view, id } = place();
     if (learner) {
-      const [list, one] = await Promise.all([
+      const [list, marks, one] = await Promise.all([
         apiGet(`/learners/${learner.id}/lessons`),
+        apiGet(`/learners/${learner.id}/results`),
         view === 'lesson' ? apiGet(`/learners/${learner.id}/lessons/${id}`).catch((err) => {
           if (err.code === 'not_found') return null; // draft again, or deleted
           throw err;
@@ -163,6 +191,7 @@ async function load() {
       ]);
       if (mine !== turn) return;
       lessons = list;
+      results = marks;
       lesson = one;
     }
     state = 'ready';

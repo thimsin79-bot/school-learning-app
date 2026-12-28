@@ -85,7 +85,21 @@ const both = async (term, month, student, points) => {
   await enter(ADMIN, 'KHM', term, month, { [student]: points });
   await enter(ADMIN, 'MATH', term, month, { [student]: points * 5 });
 };
-const averages = async (who = HOMEROOM, klass = C1) => new Map((await call(who, 'GET', `/classes/${klass}/averages`)).map((r) => [r.id, r]));
+// The answer as { student: { year, pass, terms: { term: { monthly, average, periods } } } }
+async function averages(who = HOMEROOM, klass = C1) {
+  const { lines } = await call(who, 'GET', `/classes/${klass}/results`);
+  const found = new Map();
+  for (const l of lines) {
+    if (!found.has(l.student_id)) found.set(l.student_id, { terms: { [T1]: { periods: {} }, [T2]: { periods: {} } } });
+    const student = found.get(l.student_id);
+    const term = student.terms[l.term_id];
+    if (l.kind === 'year') Object.assign(student, { year: l.average, pass: l.pass });
+    else if (l.kind === 'monthly') term.monthly = l.average;
+    else if (l.kind === 'semester') term.average = l.average;
+    else term.periods[l.month ?? 'exam'] = { average: l.average, missing: l.missing };
+  }
+  return found;
+}
 const setMonths = (who, first, second = [4], extra = {}) => call(who, 'PUT', `/years/${YEAR}`, {
   name: 'now', start_date: '2030-10-01', end_date: '2031-08-31', is_current: true, terms: [
     { semester: 1, start_date: '2030-10-01', end_date: '2031-02-28', test_months: first, ...extra },
@@ -175,13 +189,15 @@ test('a month with scores cannot be taken away; months are separate sheets', asy
 test('who sees averages: admin and the homeroom teacher of the class only', async () => {
   assert.equal((await averages(ADMIN)).size, 3);
   assert.equal((await averages(HOMEROOM)).size, 3);
-  for (const who of [MATH_T, OTHER_HOME, PARENT, KID]) {
+  assert.equal((await averages(MATH_T)).size, 0, 'a subject teacher sees nothing before publishing');
+  assert.deepEqual(await as(MATH_T, async () => (await db.query('select * from period_averages($1)', [C1])).rows), []);
+  for (const who of [OTHER_HOME, PARENT, KID]) {
     await assert.rejects(averages(who), (err) => ['forbidden', 'not_found'].includes(err.code));
     assert.deepEqual(await as(who, async () => (await db.query('select * from period_averages($1)', [C1])).rows), []);
   }
   await refuses(call(HOMEROOM, 'PUT', path('MATH', T1, 10), { scores: [{ student_id: S1, score: 1 }] }), 'forbidden');
   for (const who of [PARENT, KID, OTHER_HOME]) await assert.rejects(call(who, 'GET', path('MATH', T1, 10)), (err) => ['forbidden', 'not_found'].includes(err.code));
-  const list = async (who) => (await call(who, 'GET', '/scores/classes')).map((c) => [c.name, c.can_average]);
+  const list = async (who) => (await call(who, 'GET', '/scores/classes')).map((c) => [c.name, c.has_results]);
   assert.deepEqual([await list(MATH_T), await list(HOMEROOM)], [[['1A', false]], [['1A', true]]]);
 });
 
