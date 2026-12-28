@@ -1,7 +1,8 @@
 // Browser test of the admin pages, on the local test site only (npm run dev).
 // Uses made-up data named PGTEST and deletes it at the end.
 // Env: DEV_DATABASE_URL (dev-data owner URL, for clean-up), TEST_ADMIN,
-//      TEST_ADMIN_PASSWORD, optional SHOTS (folder for screenshots).
+//      TEST_ADMIN_PASSWORD, optional SHOTS (folder for screenshots) and
+//      SHOW=1 (open a Chrome window you can watch).
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -34,7 +35,8 @@ async function cleanUp() {
 await cleanUp();
 
 const browser = await puppeteer.launch({
-  executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--no-sandbox', '--no-proxy-server'],
+  executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: !process.env.SHOW, slowMo: process.env.SHOW ? 12 : 0,
+  args: ['--no-sandbox', '--no-proxy-server', '--window-size=1400,900'],
 });
 const open = async () => {
   const page = await (await browser.createBrowserContext()).newPage();
@@ -106,6 +108,10 @@ const layout = async (name) => {
 };
 
 try {
+  await login(page, TEST_ADMIN, 'wrong-password');
+  await page.waitForSelector('#message.is-error');
+  check('login: wrong password is refused', true);
+  await page.$eval('#login-form', (f) => f.reset());
   await login(page, TEST_ADMIN, TEST_ADMIN_PASSWORD);
   await page.waitForFunction(() => location.pathname.includes('/admin/'));
   await ready();
@@ -247,6 +253,28 @@ try {
     await other.waitForFunction((r) => location.pathname.includes(`/${r}/`) && document.querySelectorAll('#students li').length > 0, {}, role);
     const seen = await other.$$eval('#students li', (l) => l.length);
     check(`${role}: sees ${n}`, seen === n, seen);
+    for (const area of ['admin', 'teacher', 'parent', 'student'].filter((a) => a !== role)) {
+      await other.goto(`${BASE}/public/${area}/index.html`);
+      await other.waitForFunction((r) => location.pathname.includes(`/${r}/`) && !document.querySelector('#content').hidden, {}, role);
+    }
+    check(`${role}: kept out of the other pages`, true);
+    // The API must refuse too, not only the page.
+    const answers = await other.evaluate(async () => {
+      const { api } = await import('/src/api.js');
+      const { createAccount } = await import('/src/auth.js');
+      const code = (work) => work.then(() => 'ALLOWED', (e) => e.code);
+      return [
+        await code(api('GET', '/setup')),
+        await code(api('POST', '/students', { student_code: 'PGT-HACK', full_name_km: 'ក' })),
+        await code(createAccount({ name: 'x', username: 'pgtest-hack', password: 'Made-up-pass-1', role: 'admin' })),
+      ];
+    });
+    check(`${role}: cannot use admin functions`, answers.join() === 'forbidden,forbidden,refused', answers);
+    await other.click('#logout-btn');
+    await other.waitForFunction(() => location.pathname.endsWith('/public/index.html'));
+    await other.goto(`${BASE}/public/${role}/index.html`);
+    await other.waitForSelector('#login-form');
+    check(`${role}: page is closed after sign-out`, true);
   }));
   await page.click('#logout-btn');
   await page.waitForFunction(() => location.pathname.endsWith('/public/index.html'));
