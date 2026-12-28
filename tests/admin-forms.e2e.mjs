@@ -94,6 +94,7 @@ try {
   await go('classes');
   check('1: a clean form does not ask', asked.length === 0);
   await go('students');
+  await press('បន្ថែមសិស្ស');
   await type('full_name_km', 'តេស្ត');
   agree = false;
   await tab('classes');
@@ -101,14 +102,15 @@ try {
   check('1: tab switch asks, in Khmer; "no" keeps the page and the text', asked.length === 1 && asked[0].text.includes('មិនទាន់រក្សាទុក')
     && await page.evaluate(() => location.hash) === '#students' && await value('full_name_km') === 'តេស្ត', asked);
   asked = [];
-  await press('បន្ថែមសិស្ស');
-  check('1: opening another form asks', asked.length === 1 && await value('full_name_km') === 'តេស្ត');
+  await press('ត្រឡប់ទៅបញ្ជីសិស្ស');
+  await new Promise((r) => { setTimeout(r, 300); });
+  check('1: going back to the list asks', asked.length === 1 && await value('full_name_km') === 'តេស្ត');
   asked = [];
   await page.click('#logout-btn');
   check('1: sign-out asks', asked.length === 1 && page.url().includes('/admin/'));
   asked = [];
   await page.click('#lang-en');
-  await page.waitForFunction(() => document.querySelector('#list h2').textContent === 'Students');
+  await page.waitForFunction(() => document.querySelector('#panel h2').textContent === 'Add student');
   check('1: changing the language keeps the text', asked.length === 0 && await value('full_name_km') === 'តេស្ត');
   await tab('classes');
   await new Promise((r) => { setTimeout(r, 300); }); // the page hears of the new address a moment later
@@ -119,6 +121,7 @@ try {
   await page.reload();
   check('1: reload asks', asked.length === 1 && asked[0].type === 'beforeunload', asked);
   await ready();
+  await press('បន្ថែមសិស្ស');
   await type('full_name_km', 'តេស្ត');
   asked = [];
   await go('classes');
@@ -289,7 +292,7 @@ try {
   asked = [];
   await go('students');
   check('1: a saved form does not ask', asked.length === 0, asked);
-  check('language is still Khmer', (await heading()) === 'បន្ថែមសិស្ស');
+  check('language is still Khmer', await page.$eval('#list h2', (e) => e.textContent) === 'សិស្ស');
 } catch (err) {
   check('run', false, err.message);
   await shot('fail');

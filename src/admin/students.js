@@ -6,18 +6,39 @@ import { printRoster } from '../teacher/print.js';
 import { app, button, byId, canLeave, day, el, errorKey, form, nameOf, num, pick, register, remove, save, select, t, userOption, usersWithRole } from './ui.js';
 
 export const needsYear = true;
-export let wide = false; // the full list needs the whole width
+export let wide = true; // the list and the form are separate pages, each over the whole width
 let students = [];
 let classes = [];
 let filter = 'all'; // all, none, or a class id
 let search = '';
-let mode = { type: 'add' }; // add, edit { id }, list, import { classId, rows, report }
+let mode = { type: 'students' }; // students, add, edit { id, from }, list, import { classId, rows, report }
 let toImport = false;
+let listPlace = 0; // how far the list was scrolled when a student was opened
 
 function setMode(next) {
   mode = next;
-  wide = mode.type === 'list';
+  wide = mode.type !== 'import';
 }
+const isForm = () => mode.type === 'add' || mode.type === 'edit';
+
+// The form is a page of its own, so the Back button of the browser leads to the list.
+function openForm(next) {
+  pick(() => {
+    listPlace = window.scrollY;
+    setMode({ ...next, from: mode.type });
+    window.history.pushState({ form: true }, '');
+  });
+  window.scrollTo(0, 0);
+}
+function closeForm() {
+  pick(() => setMode({ type: mode.from ?? 'students' }));
+  if (!isForm()) window.scrollTo(0, listPlace);
+}
+window.addEventListener('popstate', () => {
+  if (!isForm() || window.location.hash.slice(1) !== 'students') return;
+  closeForm();
+  if (isForm()) window.history.pushState({ form: true }, ''); // the user stays
+});
 
 export async function load() {
   [students, classes] = await Promise.all([
@@ -25,6 +46,7 @@ export async function load() {
     apiGet(`/years/${app.yearId}/classes`),
   ]);
   if (!['all', 'none'].includes(filter) && !byId(classes, filter)) filter = 'all';
+  if (mode.type === 'edit' && !byId(students, mode.id)) setMode({ type: 'students' }); // not in this year
 }
 
 // Used by the classes page.
@@ -32,7 +54,7 @@ export function showClass(id) {
   if (!canLeave()) return;
   filter = id;
   search = '';
-  setMode({ type: 'add' });
+  setMode({ type: 'students' });
   window.location.hash = 'students';
 }
 export function openImport(id) {
@@ -43,13 +65,14 @@ export function openImport(id) {
 }
 // The Students tab opens the list. Only the button of a class leads to the import.
 export function enter() {
-  if (mode.type === 'list' || (mode.type === 'import' && !toImport)) setMode({ type: 'add' });
+  if (mode.type !== 'import' || !toImport) setMode({ type: 'students' });
   toImport = false;
 }
 
 export function render(left, panel) {
   if (mode.type === 'import') renderImport(left, panel);
   else if (mode.type === 'list') renderList(left, panel);
+  else if (isForm()) renderForm(left, panel);
   else renderStudents(left, panel);
 }
 
@@ -69,12 +92,13 @@ function renderList(left, panel) {
     .filter((g) => g.students.length);
   drawRoster(left, {
     groups,
-    tools: [classChooser(), groups.length > 0 && button('print_students', () => printRoster(groups)), button('back_to_students', () => pick(() => setMode({ type: 'add' })))].filter(Boolean),
-    onPick: (s) => pick(() => setMode({ type: 'edit', id: s.id })),
+    tools: [classChooser(), groups.length > 0 && button('print_students', () => printRoster(groups)), button('back_to_students', () => pick(() => setMode({ type: 'students' })))].filter(Boolean),
+    onPick: (s) => openForm({ type: 'edit', id: s.id }),
   });
 }
 
 function renderStudents(left, panel) {
+  panel.hidden = true;
   const shown = inFilter();
   left.append(...register({
     title: t('students'),
@@ -82,19 +106,23 @@ function renderStudents(left, panel) {
     search: { value: search, onChange: (value) => { search = value; } },
     tools: [
       classChooser(),
-      button('add_student', () => pick(() => { mode = { type: 'add' }; })),
+      button('add_student', () => openForm({ type: 'add' })),
       button('student_list', () => pick(() => setMode({ type: 'list' }))),
-      button('import_students', () => pick(() => { mode = { type: 'import', classId: ['all', 'none'].includes(filter) ? '' : filter }; })),
+      button('import_students', () => pick(() => setMode({ type: 'import', classId: ['all', 'none'].includes(filter) ? '' : filter }))),
     ],
     items: shown.map((s) => ({
       title: nameOf(s),
       note: byId(classes, s.class_id)?.name ?? t('no_class'),
       code: s.student_code,
       words: `${s.full_name_km} ${s.full_name_en ?? ''}`,
-      selected: mode.id === s.id,
-      onPick: () => pick(() => { mode = { type: 'edit', id: s.id }; }),
+      onPick: () => openForm({ type: 'edit', id: s.id }),
     })),
   }).filter(Boolean));
+  if (app.notice) left.prepend(el('p', { class: 'result', role: 'status' }, t(app.notice.key))); // after deleting a student
+}
+
+function renderForm(left, panel) {
+  left.append(el('div', { class: 'tools' }, button('back_to_students', () => (window.history.state?.form ? window.history.back() : closeForm()))));
 
   const s = mode.type === 'edit' ? byId(students, mode.id) : null;
   const taken = new Set(students.filter((x) => x.id !== s?.id).map((x) => x.auth_user_id));
@@ -116,10 +144,17 @@ function renderStudents(left, panel) {
         options: [['', t('none')], ...usersWithRole('student').filter((u) => !taken.has(u.id)).map(userOption)] },
       ...detailFields(s?.details),
     ],
-    onSubmit: (v) => save(async () => {
-      await api(s ? 'PUT' : 'POST', s ? `/students/${s.id}` : '/students', { ...splitDetails(v), academic_year_id: app.yearId });
-      return v.full_name_km;
-    }),
+    onSubmit: async (v) => {
+      const ok = await save(async () => {
+        await api(s ? 'PUT' : 'POST', s ? `/students/${s.id}` : '/students', { ...splitDetails(v), academic_year_id: app.yearId });
+        return v.full_name_km;
+      });
+      if (ok && !s) { // an empty form is ready for the next student
+        window.scrollTo(0, 0);
+        document.getElementById('f-student_code')?.focus({ preventScroll: true });
+      }
+      return ok;
+    },
   })));
   if (!s) return;
 
@@ -137,7 +172,7 @@ function renderStudents(left, panel) {
       : el('p', { class: 'hint' }, t('no_parents')),
     button('delete_student', () => remove(`${t('delete_student')}: ${s.full_name_km} (${s.student_code})?`, async () => {
       await api('DELETE', `/students/${s.id}`);
-      mode = { type: 'add' };
+      setMode({ type: 'students' });
     }), 'danger'));
 }
 
@@ -147,7 +182,7 @@ const problem = (row) => row.errors.map((e) => (e === 'other_class' ? `${t('row_
 
 function renderImport(left, panel) {
   const { report } = mode;
-  const back = button('back_to_students', () => pick(() => { mode = { type: 'add' }; }));
+  const back = button('back_to_students', () => pick(() => setMode({ type: 'students' })));
   if (!report) {
     left.append(
       el('div', { class: 'register-head' }, el('h2', {}, t('import_students'))),

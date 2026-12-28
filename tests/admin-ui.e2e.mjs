@@ -246,6 +246,8 @@ try {
   check('details: the address is copied from the birth place', kept?.home_village === 'ភូមិតេស្ត' && kept.home_province === 'ខេត្តតេស្ត' && kept.home_commune === null, kept);
   await layout('student form with details');
   await shot('student-form');
+  await press('ត្រឡប់ទៅបញ្ជីសិស្ស');
+  await page.waitForSelector('#list input[type=search]');
   await press('បញ្ជីឈ្មោះសិស្ស', '#list');
   await page.waitForSelector('.roster');
   const lists = await page.$$eval('.roster', (l) => l.map((e) => e.tBodies[0].rows.length));
@@ -256,6 +258,9 @@ try {
   await page.waitForSelector('#panel [name=student_code]');
   check('list: a name opens the student', await page.$eval('#panel [name=student_code]', (e) => e.value) === 'PGT-007');
 
+  await press('ត្រឡប់ទៅបញ្ជីសិស្ស');
+  await page.waitForSelector('.roster');
+  await press('ត្រឡប់ទៅបញ្ជីសិស្ស');
   await press('បន្ថែមសិស្ស', '#list');
   await set('student_code', 'PGT-007'); await set('full_name_km', 'ក');
   check('students: duplicate code is refused', (await submit()).error);

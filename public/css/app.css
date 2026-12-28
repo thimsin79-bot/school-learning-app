@@ -444,10 +444,12 @@ form:has([name='role']):not(:has([name='role'][value='teacher']:checked)) .stage
 .roster button { min-height: 44px; min-width: 44px; margin: -0.375rem 0; padding: 0; border: 0; background: none; color: var(--uniform); font-weight: 600; text-align: left; text-decoration: underline; text-underline-offset: 0.25em; }
 .home .plain { grid-column: 1 / -1; justify-self: start; margin-top: 0.5rem; }
 
-/* Student form, landscape: a narrow list and four boxes in a row, in the order of the school's list */
+/* Student form, landscape: four boxes in a row, in the order of the school's list.
+   Admin: a page of its own. Homeroom teacher: beside a narrow list. */
+.desk.wide .create:has(.home) form { display: grid; }
 @media (min-width: 960px) {
-  .desk:has(.create .home) { grid-template-columns: 15rem minmax(0, 1fr); gap: 1.5rem; }
-  .desk:has(.create .home) .sheet { --margin-at: 2.5rem; }
+  .desk:not(.wide):has(.create .home) { grid-template-columns: 15rem minmax(0, 1fr); gap: 1.5rem; }
+  .desk:not(.wide):has(.create .home) .sheet { --margin-at: 2.5rem; }
   .create:has(.home) form { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.625rem 1rem; }
   .create:has(.home) .field > :is(input, select) { height: 2.5rem; padding: 0 0.5rem; }
   .create:has(.home) .pair { grid-column: span 2; column-gap: 1rem; }

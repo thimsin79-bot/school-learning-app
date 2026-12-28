@@ -117,7 +117,9 @@ export async function start(options) {
   // The address does not change when the open tab is pressed again.
   document.querySelector('.tabs').addEventListener('click', (event) => {
     const link = event.target.closest('a');
-    if (link && link.hash === window.location.hash && canLeave()) enter();
+    if (!link || link.hash !== window.location.hash) return;
+    event.preventDefault();
+    if (canLeave()) enter();
   });
   // The browser shows its own words here; a page cannot change them.
   window.addEventListener('beforeunload', (event) => { if (isDirty()) event.preventDefault(); });
