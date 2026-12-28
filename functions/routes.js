@@ -7,6 +7,7 @@ import { LESSON_ROUTES } from './lessons.js';
 import { REPORT_ROUTES } from './reports.js';
 import { RESULT_ROUTES } from './results.js';
 import { SCORE_ROUTES } from './scores.js';
+import { DETAILS_JSON, saveDetails } from './student-details.js';
 import { importStudents } from './student-import.js';
 import { date, isDate, isUuid, optionalText, optionalUuid, sex, studentCode, text, uuid } from './validate.js';
 
@@ -34,7 +35,8 @@ async function me(db) {
 // With this year's class. RLS picks the students.
 const students = (db) => many(db,
   `select s.id, s.student_code, s.full_name_km, s.full_name_en, s.sex, s.birth_date::text as birth_date,
-          c.id as class_id, c.name as class_name, coalesce(public.is_homeroom_of(c.id), false) as can_manage
+          c.id as class_id, c.name as class_name, coalesce(public.is_homeroom_of(c.id), false) as can_manage,
+          y.name as year_name, ${DETAILS_JSON}
    from public.students s
    left join (public.enrollments e
      join public.academic_years y on y.id = e.academic_year_id and y.is_current
@@ -297,8 +299,10 @@ const homeroomClasses = (db) => many(db,
 async function saveClassStudent(db, { params, body }) {
   const birth = body.birth_date ? date(body.birth_date) : null;
   if (birth && birth > new Date().toISOString().slice(0, 10)) throw new ApiError(400, 'bad_date');
-  return one(db, 'select public.save_class_student($1, $2, $3, $4, $5, $6, $7) as id', [params.id, params.student ?? null,
+  const saved = await one(db, 'select public.save_class_student($1, $2, $3, $4, $5, $6, $7) as id', [params.id, params.student ?? null,
     params.student ? null : studentCode(body.student_code), text(body.full_name_km), optionalText(body.full_name_en), sex(body.sex), birth]);
+  await saveDetails(db, saved.id, body.details);
+  return saved;
 }
 
 async function removeClassStudent(db, { params }) {
@@ -310,7 +314,7 @@ async function removeClassStudent(db, { params }) {
 
 const yearStudents = (db, { params }) => many(db,
   `select s.id, s.student_code, s.full_name_km, s.full_name_en, s.sex, s.birth_date::text as birth_date,
-          s.auth_user_id, e.class_id,
+          s.auth_user_id, e.class_id, ${DETAILS_JSON},
           coalesce((select json_agg(json_build_object('id', g.id, 'parent_user_id', g.parent_user_id,
                       'relationship', g.relationship) order by g.created_at)
                     from public.student_guardians g where g.student_id = s.id), '[]') as guardians
@@ -348,6 +352,7 @@ async function createStudent(db, { body }) {
     `insert into public.students (student_code, full_name_km, full_name_en, sex, birth_date, auth_user_id)
      values ($1, $2, $3, $4, $5, $6) returning id`, await readStudent(db, body));
   await setStudentClass(db, id, optionalUuid(body.academic_year_id), optionalUuid(body.class_id));
+  await saveDetails(db, id, body.details);
   return { id };
 }
 
@@ -357,6 +362,7 @@ async function updateStudent(db, { params, body }) {
             birth_date = $6, auth_user_id = $7 where id = $1 returning id`,
     [params.id, ...(await readStudent(db, body))]);
   await setStudentClass(db, params.id, optionalUuid(body.academic_year_id), optionalUuid(body.class_id));
+  await saveDetails(db, params.id, body.details);
   return { id: params.id };
 }
 

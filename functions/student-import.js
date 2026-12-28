@@ -1,6 +1,7 @@
 // Import a class list. With dryRun, nothing is written: the caller gets the
 // same row-by-row report as a preview. A real import writes all rows or none.
 import { ApiError } from './errors.js';
+import { DETAILS_JSON, datesInOrder, readDetails, writeDetails } from './student-details.js';
 import { isDate, studentCode, uuid } from './validate.js';
 
 const MAX_ROWS = 500;
@@ -8,11 +9,11 @@ const SEX = { m: 'M', male: 'M', ប្រុស: 'M', ប: 'M', f: 'F', female:
 
 const clean = (value) => (typeof value === 'string' ? value.trim() : '');
 
-// Accepts 2015-03-09 and 9/3/2015 (day first, as written in Cambodia).
+// Accepts 2015-03-09, 9/3/2015 and 09-03-15 (day first, as written in Cambodia).
 function readDate(value) {
-  const dayFirst = value.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+  const dayFirst = value.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})$/);
   const iso = dayFirst
-    ? `${dayFirst[3]}-${dayFirst[2].padStart(2, '0')}-${dayFirst[1].padStart(2, '0')}`
+    ? `${dayFirst[3].padStart(4, '20')}-${dayFirst[2].padStart(2, '0')}-${dayFirst[1].padStart(2, '0')}`
     : value;
   return isDate(iso) ? iso : null;
 }
@@ -53,7 +54,13 @@ function readRow(raw) {
     row.birth_date = readDate(dateText);
     if (!row.birth_date || row.birth_date > new Date().toISOString().slice(0, 10)) errors.push('bad_birth_date');
   }
-  return { row, errors };
+
+  // Excel drops the 0 at the start of a phone number.
+  const given = { ...raw?.details };
+  if (/^[1-9]\d{7,8}$/.test(clean(given.guardian_phone))) given.guardian_phone = `0${clean(given.guardian_phone)}`;
+  const more = readDetails(given, readDate);
+  errors.push(...more.errors);
+  return { row, details: more.details, errors };
 }
 
 export async function importStudents(db, { class_id, rows, dry_run }) {
@@ -68,7 +75,7 @@ export async function importStudents(db, { class_id, rows, dry_run }) {
   const codes = read.map((r) => r.row.student_code);
   const { rows: existing } = await db.query(
     `select s.id, s.student_code, s.full_name_km, s.full_name_en, s.sex, s.birth_date::text as birth_date,
-            e.class_id, c.name as class_name
+            e.class_id, c.name as class_name, ${DETAILS_JSON}
      from public.students s
      left join public.enrollments e
        on e.student_id = s.id and e.academic_year_id = $2 and e.status = 'active'
@@ -79,7 +86,7 @@ export async function importStudents(db, { class_id, rows, dry_run }) {
   const byCode = new Map(existing.map((s) => [s.student_code, s]));
 
   const seen = new Set();
-  const report = read.map(({ row, errors }, index) => {
+  const report = read.map(({ row, details, errors }, index) => {
     if (row.student_code && seen.has(row.student_code)) errors.push('repeated_code');
     seen.add(row.student_code);
     const old = byCode.get(row.student_code);
@@ -92,7 +99,10 @@ export async function importStudents(db, { class_id, rows, dry_run }) {
       sex: row.sex ?? old.sex,
       birth_date: row.birth_date ?? old.birth_date,
     } : row;
-    const changed = old && ['full_name_km', 'full_name_en', 'sex', 'birth_date'].some((k) => merged[k] !== old[k]);
+    const allDetails = Object.fromEntries(Object.entries(details).map(([k, v]) => [k, v ?? old?.details?.[k] ?? null]));
+    if (!datesInOrder(allDetails)) errors.push('date_order');
+    const changed = old && (['full_name_km', 'full_name_en', 'sex', 'birth_date'].some((k) => merged[k] !== old[k])
+      || Object.entries(allDetails).some(([k, v]) => v !== (old.details?.[k] ?? null)));
 
     let status = 'new';
     if (errors.length) status = 'error';
@@ -102,6 +112,7 @@ export async function importStudents(db, { class_id, rows, dry_run }) {
       status,
       errors,
       ...merged,
+      details: allDetails,
       old_name: changed && old.full_name_km !== merged.full_name_km ? old.full_name_km : null,
       other_class: errors.includes('other_class') ? old.class_name : null,
     };
@@ -118,7 +129,7 @@ export async function importStudents(db, { class_id, rows, dry_run }) {
      on conflict (student_code) do update set
        full_name_km = excluded.full_name_km, full_name_en = excluded.full_name_en,
        sex = excluded.sex, birth_date = excluded.birth_date
-     returning id`,
+     returning id, student_code`,
     ['student_code', 'full_name_km', 'full_name_en', 'sex', 'birth_date'].map((k) => report.map((r) => r[k]))
   );
   await db.query(
@@ -127,5 +138,9 @@ export async function importStudents(db, { class_id, rows, dry_run }) {
      on conflict (student_id, class_id) do update set status = 'active', end_date = null`,
     [ids.map((r) => r.id), class_id, classRow.academic_year_id]
   );
+  // Only students with something to keep get a row.
+  const idOf = new Map(ids.map((r) => [r.student_code, r.id]));
+  await writeDetails(db, report.filter((r) => Object.values(r.details).some((v) => v !== null))
+    .map((r) => ({ student_id: idOf.get(r.student_code), ...r.details })));
   return { ...result, saved: true };
 }

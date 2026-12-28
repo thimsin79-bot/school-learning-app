@@ -255,9 +255,10 @@ test('things in use cannot be deleted', async () => {
 
 test('CSV: quotes, Khmer titles, semicolons, encodings', () => {
   assert.deepEqual(parseCsv('a,b\r\n"x, ""y""","1\n2"\r\n\r\n'), [['a', 'b'], ['x, "y"', '1\n2']]);
-  const [row] = readStudents(`${TEMPLATE}A-1,"សុខ ដារ៉ា",Sok Dara,ប្រុស,9/3/2015`);
+  const [{ details, ...row }] = readStudents(`${TEMPLATE}A-1,"សុខ ដារ៉ា",Sok Dara,ប្រុស,9/3/2015`);
   assert.deepEqual(row, { student_code: 'A-1', full_name_km: 'សុខ ដារ៉ា', full_name_en: 'Sok Dara',
     sex: 'ប្រុស', birth_date: '9/3/2015' });
+  assert.ok(Object.values(details).every((v) => v === ''));
   assert.equal(readStudents('code;name_km\nA;ក')[0].full_name_km, 'ក');
   assert.throws(() => readStudents('foo,bar\n1,2'), /columns/);
   const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('ក\tខ', 'utf16le')]);

@@ -94,7 +94,7 @@ async function layout(page, name) {
     await page.setViewport({ width: w, height: h });
     const found = await page.evaluate(() => {
       const width = document.documentElement.clientWidth;
-      const seen = [...document.querySelectorAll('body *')].filter((e) => e.getClientRects().length && !e.closest('.tabs, thead, .averages table'));
+      const seen = [...document.querySelectorAll('body *')].filter((e) => e.getClientRects().length && !e.closest('.tabs, thead, .averages table, .roster'));
       const tell = (list) => list.slice(0, 3).map((e) => `${e.tagName}.${e.className} ${e.textContent.slice(0, 20)}`);
       const out = seen.filter((e) => e.getBoundingClientRect().right > width + 1 || e.getBoundingClientRect().left < -1);
       const small = seen.filter((e) => e.matches('button, select, .score input, .mark input') && e.getBoundingClientRect().height < 43.5);
@@ -342,12 +342,13 @@ try {
     await page.click(button);
     const file = await page.waitForFunction(() => window.printed).then((h) => h.jsonValue());
     const text = await page.$eval('#print', (e) => e.textContent);
+    const cells = [...new Set(await page.$$eval('#print tbody tr', (l) => l.map((e) => e.cells.length)))];
     const tables = await page.$$eval('#print table', (l) => l.map((e) => e.textContent));
     await page.evaluate((n) => { const body = document.querySelector('#print tbody'); for (let i = 0; i < n; i += 1) body.append(body.lastChild.cloneNode(true)); }, extraRows);
     const pdf = Buffer.from(await page.pdf({ preferCSSPageSize: true, printBackground: true, path: SHOTS ? join(SHOTS, `${name}.pdf`) : undefined })).toString('latin1');
     await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
     const gone = await page.evaluate(() => document.querySelector('#print') === null && ['គ្រូ', 'អ្នកគ្រប់គ្រង'].includes(document.title));
-    return { file, text, tables, pages: pdf.match(/\/Type\s*\/Page\b/g).length, wide: /MediaBox\s*\[\s*0 0 84\d/.test(pdf), gone };
+    return { file, text, tables, cells, pages: pdf.match(/\/Type\s*\/Page\b/g).length, wide: /MediaBox\s*\[\s*0 0 84\d/.test(pdf), gone };
   };
   await openResults(home, 'តុលា, ឆមាសទី១');
   const monthList = await paper(home, '#print-list', 'list-month');
@@ -469,6 +470,28 @@ try {
   await put('full_name_km', 'តេស្ត កែហើយ');
   check('homeroom: changes the name', !(await saved(home)).error && (await db.query(`select 1 from students where student_code = 'PGS-NEW' and full_name_km = 'តេស្ត កែហើយ'`)).rowCount === 1);
   await layout(home, 'homeroom student');
+  await put('father_name', 'តេស្ត ឪពុក'); await put('birth_village', 'ភូមិតេស្ត'); await put('remarks', 'រួសរាយ');
+  check('homeroom: saves family details', !(await saved(home)).error);
+  // The list as the school prints it, with every column full
+  await db.query(`insert into student_details (student_id, birth_village, birth_commune, birth_district, birth_province, father_name, father_job, mother_name, mother_job,
+      home_village, home_commune, home_district, home_province, came_from, lep, joined_on, left_on, guardian_phone, remarks)
+    select id, 'ភូមិតេស្ត', 'ឃុំតេស្ត', 'ស្រុកតេស្ត', 'ខេត្តតេស្ត', 'តេស្ត ឪពុក', 'មន្ត្រី', 'តេស្ត ម្ដាយ', 'លក់ដូរ', 'ភូមិតេស្ត', 'ឃុំតេស្ត', 'ស្រុកតេស្ត', 'ខេត្តតេស្ត', 'សាលាតេស្ត', 'KA1',
+      '2022-10-17', '2026-10-17', '012000000', 'ពុំសូវមានភាពក្លាហាន' from students where student_code between 'PGS-01' and 'PGS-10' on conflict do nothing`);
+  await go(home, 'students');
+  await home.evaluate(() => [...document.querySelectorAll('#list button')].find((b) => b.textContent === 'បញ្ជីឈ្មោះសិស្ស').click());
+  await home.waitForSelector('.roster');
+  await layout(home, 'homeroom student list');
+  await home.evaluate(() => { [...document.querySelectorAll('#list button')].find((b) => b.textContent === 'បញ្ជីឈ្មោះ PDF').id = 'print-students'; });
+  const roster = await paper(home, '#print-students', 'student-list');
+  check('print: the student list, landscape, one page', roster.wide && roster.pages === 1 && roster.gone && roster.tables.length === 1
+    && ['PGS-10', '05-03-14', '17-10-22', 'ភូមិតេស្ត', 'KA1', '012000000', 'រួសរាយ', 'ទីលំនៅបច្ចុប្បន្ន'].every((w) => roster.text.includes(w)) && roster.cells.length === 1 && roster.cells[0] === 26 && !/object|false|null|undefined|NaN/.test(roster.text), roster);
+  check('details: closed to a subject teacher', await math.evaluate(async () => {
+    const { apiGet } = await import('/src/api.js');
+    const all = await apiGet('/students');
+    return all.length > 0 && all.every((s) => s.details === null);
+  }) && !(await math.$eval('#list', (e) => e.innerText)).includes('បញ្ជីឈ្មោះសិស្ស'));
+  await home.evaluate(() => { [...document.querySelectorAll('.roster button')].find((b) => b.closest('tr').textContent.includes('PGS-NEW')).click(); });
+  await home.waitForSelector('#panel .danger');
   await home.click('#panel .danger');
   await home.waitForFunction(() => ![...document.querySelectorAll('#list li')].some((l) => l.textContent.includes('PGS-NEW')));
   check('homeroom: takes the student out; the student is kept', (await db.query(`select e.status from enrollments e join students s on s.id = e.student_id where s.student_code = 'PGS-NEW'`)).rows[0]?.status === 'left');

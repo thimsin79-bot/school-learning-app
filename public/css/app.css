@@ -430,3 +430,16 @@ form:has([name='role']):not(:has([name='role'][value='teacher']:checked)) .stage
 .details div { padding: 0.5rem 0; border-top: 1px solid var(--rule); }
 .details dt { font-size: 0.9375rem; color: var(--ink-soft); }
 .details dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+/* The school's student list: many columns, scrolls inside its own box. Colours of the school's file. */
+.desk:has(.roster) { max-width: none; }
+.roster-box { overflow-x: auto; }
+.register h3 { margin: 1.25rem 0 0.5rem; font-size: 1.0625rem; color: var(--uniform); }
+.roster { border-collapse: collapse; font-size: 0.9375rem; line-height: 1.5; }
+.roster :is(th, td) { padding: 0.375rem 0.5rem; border: 1px solid #7c8aa3; text-align: center; white-space: nowrap; }
+.roster th { background: #00632c; color: #ffe94d; font-weight: 600; }
+.roster .left { text-align: left; }
+.roster .figures { font-variant-numeric: tabular-nums; }
+.roster td.remarks { min-width: 16rem; white-space: normal; }
+.roster button { min-height: 44px; min-width: 44px; margin: -0.375rem 0; padding: 0; border: 0; background: none; color: var(--uniform); font-weight: 600; text-align: left; text-decoration: underline; text-underline-offset: 0.25em; }
+.home .plain { grid-column: 1 / -1; justify-self: start; margin-top: 0.5rem; }

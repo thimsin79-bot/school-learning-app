@@ -95,7 +95,7 @@ const layout = async (name) => {
     const found = await page.evaluate(() => {
       const wide = document.documentElement.scrollWidth > document.documentElement.clientWidth;
       const seen = [...document.querySelectorAll('body *')].filter((e) => e.getClientRects().length);
-      const out = seen.filter((e) => !e.closest('.tabs') && (e.getBoundingClientRect().right > document.documentElement.clientWidth + 1 || e.getBoundingClientRect().left < -1));
+      const out = seen.filter((e) => !e.closest('.tabs, .roster') && (e.getBoundingClientRect().right > document.documentElement.clientWidth + 1 || e.getBoundingClientRect().left < -1));
       const small = seen.filter((e) => e.matches('button, .tabs a, select, input:not([type=radio]):not([type=checkbox])') && e.getBoundingClientRect().height < 43.5);
       const cut = seen.filter((e) => e.matches('button, h2, h3, label, .tag') && e.scrollWidth > e.clientWidth + 1 && e.clientWidth);
       const tell = (list) => list.slice(0, 3).map((e) => `${e.tagName}.${e.className} ${e.textContent.slice(0, 20)}`);
@@ -235,6 +235,27 @@ try {
   check('students: parent linked', true);
   await layout('students');
   await shot('students');
+  // The details of the school's list
+  for (const [k, v] of Object.entries({ birth_village: 'ភូមិតេស្ត', birth_province: 'ខេត្តតេស្ត', father_name: 'តេស្ត ឪពុក', guardian_phone: 'abc', joined_on: '2022-10-17', left_on: '2020-01-01', remarks: 'រួសរាយ' })) await set(k, v);
+  await press('ដូចទីកន្លែងកំណើត', '#panel');
+  check('details: a wrong phone and a wrong date are refused', (await submit()).error
+    && (await page.$$eval('#panel .invalid', (l) => l.map((e) => e.dataset.field))).join() === 'left_on,guardian_phone');
+  await set('guardian_phone', '012 000 000'); await set('left_on', '');
+  check('details: saved', !(await submit()).error);
+  const kept = (await db.query(`select d.* from student_details d join students s on s.id = d.student_id where s.student_code = 'PGT-007'`)).rows[0];
+  check('details: the address is copied from the birth place', kept?.home_village === 'ភូមិតេស្ត' && kept.home_province === 'ខេត្តតេស្ត' && kept.home_commune === null, kept);
+  await layout('student form with details');
+  await shot('student-form');
+  await press('បញ្ជីឈ្មោះសិស្ស', '#list');
+  await page.waitForSelector('.roster');
+  const lists = await page.$$eval('.roster', (l) => l.map((e) => e.tBodies[0].rows.length));
+  check('list: every student of the class, in one table', lists.includes(30), lists);
+  await layout('student list');
+  await shot('student-list');
+  await page.evaluate(() => { [...document.querySelectorAll('.roster button')].find((b) => b.closest('tr').textContent.includes('PGT-007')).click(); });
+  await page.waitForSelector('#panel [name=student_code]');
+  check('list: a name opens the student', await page.$eval('#panel [name=student_code]', (e) => e.value) === 'PGT-007');
+
   await press('បន្ថែមសិស្ស', '#list');
   await set('student_code', 'PGT-007'); await set('full_name_km', 'ក');
   check('students: duplicate code is refused', (await submit()).error);

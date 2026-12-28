@@ -2,6 +2,7 @@
 // because it draws Khmer letters correctly.
 import { apiGet } from '../api.js';
 import { app, byId, day, el, nameOf, num, t } from '../admin/ui.js';
+import { rosterTable } from './roster.js';
 
 const dots = (label) => el('p', { class: 'dots' }, el('span', {}, label), el('i', {}));
 const sexOf = (s) => (s?.sex ? t(s.sex === 'M' ? 'male' : 'female') : '–');
@@ -138,6 +139,12 @@ export async function printLoads(yearName, places) {
       el('tfoot', {}, el('tr', {}, el('th', { colspan: 2, class: 'name' }, t('total')), el('th', {}, num(p.rows.reduce((sum, r) => sum + r.hours, 0)))))))),
     el('p', { class: 'small' }, t('load_note')))), `${t('load_table')} ${yearName}`);
 }
+
+// The student list of each class, in the layout of the school. groups: [{ name, year, students }]
+export const printRoster = (groups) => toPaper(groups.map((g) => el('section', { class: 'paper list students' },
+  el('h1', {}, `${t('student_list')} ${g.name}`),
+  el('p', { class: 'center' }, `${t('year')} ${num(g.year)}`),
+  rosterTable(g.students))), `${t('student_list')} ${groups.map((g) => g.name).join(' ')}`.slice(0, 100));
 
 // Shows the pages only on paper, and opens the print window.
 async function toPaper(pages, fileName) {

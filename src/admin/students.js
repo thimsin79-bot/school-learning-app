@@ -1,15 +1,23 @@
 // Students of the school: list, add, edit, link parents, import from CSV.
 import { api, apiGet } from '../api.js';
 import { decodeFile, readStudents, TEMPLATE } from '../csv.js';
+import { addCopyButton, detailFields, drawRoster, splitDetails } from '../teacher/roster.js';
+import { printRoster } from '../teacher/print.js';
 import { app, button, byId, canLeave, day, el, errorKey, form, nameOf, num, pick, register, remove, save, select, t, userOption, usersWithRole } from './ui.js';
 
 export const needsYear = true;
+export let wide = false; // the full list needs the whole width
 let students = [];
 let classes = [];
 let filter = 'all'; // all, none, or a class id
 let search = '';
-let mode = { type: 'add' }; // add, edit { id }, import { classId, rows, report }
+let mode = { type: 'add' }; // add, edit { id }, list, import { classId, rows, report }
 let toImport = false;
+
+function setMode(next) {
+  mode = next;
+  wide = mode.type === 'list';
+}
 
 export async function load() {
   [students, classes] = await Promise.all([
@@ -24,38 +32,58 @@ export function showClass(id) {
   if (!canLeave()) return;
   filter = id;
   search = '';
-  mode = { type: 'add' };
+  setMode({ type: 'add' });
   window.location.hash = 'students';
 }
 export function openImport(id) {
   if (!canLeave()) return;
-  mode = { type: 'import', classId: id };
+  setMode({ type: 'import', classId: id });
   toImport = true;
   window.location.hash = 'students';
 }
 // The Students tab opens the list. Only the button of a class leads to the import.
 export function enter() {
-  if (mode.type === 'import' && !toImport) mode = { type: 'add' };
+  if (mode.type === 'list' || (mode.type === 'import' && !toImport)) setMode({ type: 'add' });
   toImport = false;
 }
 
 export function render(left, panel) {
   if (mode.type === 'import') renderImport(left, panel);
+  else if (mode.type === 'list') renderList(left, panel);
   else renderStudents(left, panel);
 }
 
 const classOptions = () => classes.map((c) => [c.id, c.name]);
 
+const inFilter = () => students.filter((s) => filter === 'all' || (filter === 'none' ? !s.class_id : s.class_id === filter));
+const classChooser = () => select({ 'aria-label': t('class'), onchange: (e) => { filter = e.target.value; app.redraw(); } },
+  [['all', t('all_classes')], ['none', t('no_class')], ...classOptions()], filter);
+
+// Every column of the school's list, one table for each class.
+function renderList(left, panel) {
+  panel.hidden = true;
+  const shown = inFilter();
+  const year = byId(app.setup.years, app.yearId).name;
+  const groups = [...classes, { id: null, name: t('no_class') }]
+    .map((c) => ({ name: c.id ? `${t('class')} ${c.name}` : c.name, year, students: shown.filter((s) => (s.class_id ?? null) === c.id) }))
+    .filter((g) => g.students.length);
+  drawRoster(left, {
+    groups,
+    tools: [classChooser(), groups.length > 0 && button('print_students', () => printRoster(groups)), button('back_to_students', () => pick(() => setMode({ type: 'add' })))].filter(Boolean),
+    onPick: (s) => pick(() => setMode({ type: 'edit', id: s.id })),
+  });
+}
+
 function renderStudents(left, panel) {
-  const shown = students.filter((s) => filter === 'all' || (filter === 'none' ? !s.class_id : s.class_id === filter));
+  const shown = inFilter();
   left.append(...register({
     title: t('students'),
     empty: t('empty_admin'),
     search: { value: search, onChange: (value) => { search = value; } },
     tools: [
-      select({ 'aria-label': t('class'), onchange: (e) => { filter = e.target.value; app.redraw(); } },
-        [['all', t('all_classes')], ['none', t('no_class')], ...classOptions()], filter),
+      classChooser(),
       button('add_student', () => pick(() => { mode = { type: 'add' }; })),
+      button('student_list', () => pick(() => setMode({ type: 'list' }))),
       button('import_students', () => pick(() => { mode = { type: 'import', classId: ['all', 'none'].includes(filter) ? '' : filter }; })),
     ],
     items: shown.map((s) => ({
@@ -70,7 +98,7 @@ function renderStudents(left, panel) {
 
   const s = mode.type === 'edit' ? byId(students, mode.id) : null;
   const taken = new Set(students.filter((x) => x.id !== s?.id).map((x) => x.auth_user_id));
-  panel.append(form({
+  panel.append(addCopyButton(form({
     key: `student:${s?.id ?? 'new'}`,
     title: s ? t('edit_student') : t('add_student'),
     serverErrors: { duplicate: ['student_code'], bad_code: ['student_code'] },
@@ -86,12 +114,13 @@ function renderStudents(left, panel) {
         value: s ? s.class_id : (byId(classes, filter)?.id ?? '') },
       { name: 'auth_user_id', label: t('student_account'), type: 'select', value: s?.auth_user_id, hint: t('student_account_hint'),
         options: [['', t('none')], ...usersWithRole('student').filter((u) => !taken.has(u.id)).map(userOption)] },
+      ...detailFields(s?.details),
     ],
     onSubmit: (v) => save(async () => {
-      await api(s ? 'PUT' : 'POST', s ? `/students/${s.id}` : '/students', { ...v, academic_year_id: app.yearId });
+      await api(s ? 'PUT' : 'POST', s ? `/students/${s.id}` : '/students', { ...splitDetails(v), academic_year_id: app.yearId });
       return v.full_name_km;
     }),
-  }));
+  })));
   if (!s) return;
 
   const linked = new Set(s.guardians.map((g) => g.parent_user_id));
