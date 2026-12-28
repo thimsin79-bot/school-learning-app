@@ -101,3 +101,20 @@ button.secondary {
   color: var(--accent);
   border: 1px solid var(--accent);
 }
+
+[hidden] { display: none !important; }
+
+.card h2 { font-size: 1.15rem; margin: 1.25rem 0 0.25rem; }
+
+.students { list-style: none; margin: 0; padding: 0; }
+
+.students li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #dde3ea;
+}
+
+.students span { color: var(--muted); }

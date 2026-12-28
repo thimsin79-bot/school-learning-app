@@ -1,0 +1,59 @@
+// Shared script for the four role home pages. The role comes from <body data-role>.
+import { requireRole, signOut } from './auth.js';
+import { apiGet } from './api.js';
+import { applyLang, currentLang } from './i18n.js';
+
+const role = document.body.dataset.role;
+const byId = (id) => document.getElementById(id);
+let dict = {};
+let students = null;
+let statusKey = 'loading';
+
+function render() {
+  byId('status').textContent = statusKey ? dict[statusKey] : '';
+  byId('retry-btn').hidden = statusKey !== 'error_data';
+  const list = byId('students');
+  list.replaceChildren(...(students ?? []).map((s) => {
+    const item = document.createElement('li');
+    const name = document.createElement('strong');
+    name.textContent = (currentLang() === 'en' && s.full_name_en) || s.full_name_km;
+    const code = document.createElement('span');
+    code.textContent = s.student_code;
+    item.append(name, code);
+    return item;
+  }));
+}
+
+async function setLang(lang) {
+  dict = await applyLang(lang);
+  document.title = dict[`role_${role}`];
+  byId('lang-km').classList.toggle('active', lang === 'km');
+  byId('lang-en').classList.toggle('active', lang === 'en');
+  render();
+}
+
+async function loadStudents() {
+  statusKey = 'loading';
+  render();
+  try {
+    students = await apiGet('/students');
+    statusKey = students.length ? '' : `empty_${role}`;
+  } catch (err) {
+    console.error(err);
+    statusKey = 'error_data';
+  }
+  render();
+}
+
+byId('lang-km').addEventListener('click', () => setLang('km'));
+byId('lang-en').addEventListener('click', () => setLang('en'));
+byId('logout-btn').addEventListener('click', signOut);
+byId('retry-btn').addEventListener('click', loadStudents);
+
+await setLang(currentLang());
+const current = await requireRole(role);
+if (current) {
+  byId('user-name').textContent = current.user.name || current.user.email;
+  byId('content').hidden = false;
+  await loadStudents();
+}

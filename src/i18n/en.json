@@ -15,9 +15,18 @@
   "role_parent": "Parent",
   "role_student": "Student",
   "home_title": "Home",
-  "home_placeholder": "This page will be built in a later phase.",
   "loading": "Loading...",
   "msg_no_role": "This account has no role yet. Please wait for the school office to assign one.",
   "msg_signed_out": "You have signed out.",
-  "user_label": "User"
+  "user_label": "User",
+  "students_student": "My student record",
+  "students_parent": "My children",
+  "students_admin": "All students",
+  "students_teacher": "My students",
+  "empty_student": "This account is not linked to a student record yet. Contact the school office.",
+  "empty_parent": "No children are linked to this account yet. Contact the school office.",
+  "empty_admin": "There are no students yet.",
+  "empty_teacher": "This account has no classes yet.",
+  "error_data": "Cannot load the data. Check the internet and try again.",
+  "retry": "Try again"
 }

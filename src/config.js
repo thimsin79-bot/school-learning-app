@@ -8,3 +8,7 @@ export const NEON_AUTH_URL =
 // adds this domain: "dara" signs in as "dara@school.invalid". Create accounts with
 // the same address. ".invalid" is reserved, so no mail can ever reach a stranger.
 export const LOGIN_DOMAIN = 'school.invalid';
+
+// School API (Neon Function `schoolapi`) on the same Neon branch as NEON_AUTH_URL.
+export const API_URL =
+  'https://br-lively-grass-br50t6ow-schoolapi.compute.c-6.ap-southeast-1.aws.neon.tech';

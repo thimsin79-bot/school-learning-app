@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>parent</title>
+  <title>ឪពុកម្ដាយ</title>
   <link rel="stylesheet" href="../css/site.css">
 </head>
-<body>
+<body data-role="parent">
   <main>
     <div class="lang-switch">
       <button type="button" id="lang-km" class="active">ខ្មែរ</button>
@@ -16,34 +16,15 @@
     <h1 data-i18n="home_title">ទំព័រដើម</h1>
 
     <section class="card" id="content" hidden>
-      <p><span data-i18n="role_parent">parent</span>: <strong id="user-name"></strong></p>
-      <p data-i18n="home_placeholder">ទំព័រនេះនឹងត្រូវបានបន្ថែមនៅ Phase ក្រោយ។</p>
+      <p><span data-i18n="role_parent">ឪពុកម្ដាយ</span>: <strong id="user-name"></strong></p>
+      <h2 data-i18n="students_parent">កូនរបស់ខ្ញុំ</h2>
+      <ul class="students" id="students"></ul>
+      <p id="status" role="status"></p>
+      <button type="button" id="retry-btn" data-i18n="retry" hidden>សាកម្ដងទៀត</button>
       <button type="button" class="secondary" id="logout-btn" data-i18n="logout">ចេញ</button>
     </section>
-    <p id="loading" data-i18n="loading">កំពុងផ្ទុក...</p>
   </main>
 
-  <script type="module">
-    import { requireRole, signOut } from '../../src/auth.js';
-    import { applyLang, currentLang } from '../../src/i18n.js';
-
-    async function setLang(lang) {
-      await applyLang(lang);
-      document.getElementById('lang-km').classList.toggle('active', lang === 'km');
-      document.getElementById('lang-en').classList.toggle('active', lang === 'en');
-    }
-    document.getElementById('lang-km').addEventListener('click', () => setLang('km'));
-    document.getElementById('lang-en').addEventListener('click', () => setLang('en'));
-    document.getElementById('logout-btn').addEventListener('click', signOut);
-
-    await setLang(currentLang());
-    const current = await requireRole('parent');
-    if (current) {
-      const user = current.user;
-      document.getElementById('user-name').textContent = user.name || user.email;
-      document.getElementById('loading').hidden = true;
-      document.getElementById('content').hidden = false;
-    }
-  </script>
+  <script type="module" src="../../src/role-page.js"></script>
 </body>
 </html>
