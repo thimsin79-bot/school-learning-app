@@ -37,6 +37,9 @@ const submit = async (user, password) => {
 const waitPath = (path) => page.waitForFunction((p) => location.pathname.startsWith(p), { timeout: 20000 }, path);
 const shot = (name) => SHOTS && page.screenshot({ path: `${SHOTS}/${name}.png` });
 
+// The account is hidden until the role is confirmed.
+const signedIn = () => page.waitForFunction(() => document.querySelector('#user-name')?.textContent
+  && !document.querySelector('#content').hidden, { timeout: 20000 });
 try {
   await page.setViewport({ width: 360, height: 740 });
   await page.goto(`${BASE}/public/index.html`, { waitUntil: 'load' });
@@ -68,12 +71,12 @@ try {
 
   await submit(TEST_EMAIL, TEST_PASSWORD);
   await waitPath('/public/student/');
-  await page.waitForSelector('#logout-btn', { visible: true, timeout: 20000 });
+  await signedIn();
   check('student lands on the student page', true);
   await page.goto(`${BASE}/public/admin/`, { waitUntil: 'load' });
   await waitPath('/public/student/');
   check('student is kept out of the admin page', true);
-  await page.waitForSelector('#logout-btn', { visible: true, timeout: 20000 });
+  await signedIn();
   await page.click('#logout-btn');
   await waitPath('/public/index.html');
   await page.waitForFunction(() => document.querySelector('#message')?.textContent, { timeout: 20000 });
