@@ -1,0 +1,280 @@
+// Browser test of scores, the teacher's student list and password reset.
+// Local test site only (npm run dev). Makes its own school year named PGS, makes it
+// current for a minute, then deletes it and restores the current year. So do not
+// run it at the same time as the other browser tests.
+// Env: DEV_DATABASE_URL, TEST_ADMIN, TEST_ADMIN_PASSWORD, optional SHOTS and SHOW=1.
+import { join } from 'node:path';
+import pg from 'pg';
+import puppeteer from 'puppeteer-core';
+
+const BASE = 'http://localhost:8080';
+const { DEV_DATABASE_URL, TEST_ADMIN, TEST_ADMIN_PASSWORD, SHOTS, SHOW } = process.env;
+const PASSWORD = 'Made-up-pass-1';
+const NEW_PASSWORD = 'Made-up-pass-2';
+let failed = 0;
+const check = (name, ok, detail = '') => {
+  if (!ok) failed += 1;
+  console.log(ok ? 'PASS' : 'FAIL', name, ok ? '' : JSON.stringify(detail));
+};
+if (!DEV_DATABASE_URL.includes('ep-bitter-truth-brldou41')) throw new Error('This is not the dev-data branch.');
+const db = new pg.Pool({ connectionString: DEV_DATABASE_URL, max: 1 });
+db.on('error', (err) => console.log('note: database connection dropped,', err.code));
+const currentBefore = (await db.query(`select id from academic_years where is_current and name not like 'PGS %'`)).rows[0]?.id
+  ?? (await db.query(`select id from academic_years where name = 'TEST 2026-2027'`)).rows[0]?.id;
+async function cleanUp() {
+  const sheets = `select a.id from assessments a join classes c on c.id = a.class_id where c.name like 'PGS %'`;
+  await db.query(`delete from score_audit where score_id in (select id from scores where assessment_id in (${sheets}))`);
+  await db.query(`delete from scores where assessment_id in (${sheets})`);
+  await db.query(`delete from assessments where id in (${sheets})`);
+  await db.query(`delete from students where student_code like 'PGS-%'`);
+  await db.query(`delete from classes where name like 'PGS %'`);
+  await db.query(`delete from academic_years where name like 'PGS %'`);
+  await db.query(`delete from neon_auth."user" where email like 'pgs-%@school.invalid'`);
+  if (currentBefore) await db.query('update academic_years set is_current = true where id = $1 and not is_current', [currentBefore]);
+}
+await cleanUp();
+
+const browser = await puppeteer.launch({
+  executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: !SHOW, slowMo: SHOW ? 12 : 0,
+  args: ['--no-sandbox', '--no-proxy-server', '--window-size=1400,900'],
+});
+async function login(name, password) {
+  const page = await (await browser.createBrowserContext()).newPage();
+  await page.setViewport({ width: 1366, height: 768 });
+  page.setDefaultTimeout(12000);
+  page.asked = [];
+  page.agree = true;
+  page.on('pageerror', (e) => check('no script error', false, e.message));
+  page.on('dialog', async (d) => { page.asked.push(d.message()); await (page.agree ? d.accept() : d.dismiss()); });
+  await page.goto(`${BASE}/`);
+  await page.waitForFunction(() => localStorage.lang);
+  await page.type('#username', name);
+  await page.type('#password', password);
+  await page.click('#submit-btn');
+  return page;
+}
+const ready = (page) => page.waitForFunction(() => document.querySelector('#user-name')?.textContent && document.querySelector('#list')?.getAttribute('aria-busy') === 'false');
+async function enter(name, password, area) {
+  const page = await login(name, password);
+  await page.waitForFunction((a) => location.pathname.includes(`/${a}/`), {}, area);
+  await ready(page);
+  return page;
+}
+const go = async (page, name) => {
+  await page.$eval(`.tabs a[href="#${name}"]`, (a) => a.click());
+  await page.waitForFunction((n) => document.querySelector('.tabs [aria-current]')?.hash === `#${n}`, {}, name);
+  await ready(page);
+};
+const choose = (page, selector, words) => page.$eval(selector, (e, w) => {
+  e.value = [...e.options].find((o) => o.textContent.includes(w)).value;
+  e.dispatchEvent(new Event('change', { bubbles: true }));
+}, words);
+const title = (page, words) => page.waitForFunction((w) => document.querySelector('#panel h2')?.textContent.includes(w), {}, words);
+const boxes = (page) => page.$$eval('.score input', (l) => l.map((e) => e.value));
+const type = async (page, i, text) => {
+  const box = (await page.$$('.score input'))[i];
+  await box.click({ count: 3 });
+  await page.keyboard.press('Backspace');
+  await box.type(text);
+};
+const saved = async (page) => {
+  await page.click('#panel .main');
+  return page.waitForFunction(() => {
+    const r = document.querySelector('#panel .result');
+    return r?.textContent && !r.textContent.includes('កំពុងរក្សា') ? { text: r.textContent, error: r.classList.contains('error') } : null;
+  }).then((h) => h.jsonValue());
+};
+const pressRow = (page, words, selector) => page.evaluate((w, s) => [...document.querySelectorAll('#list li')].find((l) => l.textContent.includes(w)).querySelector(s).click(), words, selector);
+async function layout(page, name) {
+  const bad = [];
+  for (const [w, h] of [[320, 640], [360, 740], [768, 1024], [1366, 768], [1920, 1080]]) {
+    await page.setViewport({ width: w, height: h });
+    const found = await page.evaluate(() => {
+      const width = document.documentElement.clientWidth;
+      const seen = [...document.querySelectorAll('body *')].filter((e) => e.getClientRects().length && !e.closest('.tabs, thead'));
+      const tell = (list) => list.slice(0, 3).map((e) => `${e.tagName}.${e.className} ${e.textContent.slice(0, 20)}`);
+      const out = seen.filter((e) => e.getBoundingClientRect().right > width + 1 || e.getBoundingClientRect().left < -1);
+      const small = seen.filter((e) => e.matches('button, select, .score input') && e.getBoundingClientRect().height < 43.5);
+      const cut = seen.filter((e) => e.matches('button, h2, td, th, strong') && e.scrollWidth > e.clientWidth + 1 && e.clientWidth);
+      return document.documentElement.scrollWidth > width || out.length || small.length || cut.length ? { out: tell(out), small: tell(small), cut: tell(cut) } : null;
+    });
+    if (found) bad.push({ w, ...found });
+    if (SHOTS && (w === 360 || w === 1366)) await page.screenshot({ path: join(SHOTS, `p5-${name.replace(/ /g, '-')}-${w}.png`) });
+  }
+  await page.setViewport({ width: 1366, height: 768 });
+  check(`layout: ${name}, 320 to 1920 px`, bad.length === 0, bad);
+}
+
+try {
+  // Made-up year, classes, accounts and 12 students
+  await db.query('update academic_years set is_current = false where is_current');
+  const year = (await db.query(`insert into academic_years (name, start_date, end_date, is_current)
+    values ('PGS 2026', '2026-10-01', '2027-08-31', true) returning id`)).rows[0].id;
+  await db.query(`insert into terms (academic_year_id, semester, start_date, end_date) values
+    ($1, 1, '2026-10-01', '2027-02-28'), ($1, 2, '2027-03-01', '2027-08-31')`, [year]);
+  await db.query(`insert into level_subjects (academic_year_id, level_id, track_id, subject_id, hours_per_week)
+    select $1, level_id, track_id, subject_id, hours_per_week from level_subjects where academic_year_id is null`, [year]);
+  const admin = await enter(TEST_ADMIN, TEST_ADMIN_PASSWORD, 'admin');
+  await admin.evaluate(async (password) => {
+    const { createAccount } = await import('/src/auth.js');
+    for (const n of ['math', 'home']) await createAccount({ name: `PGS ${n}`, username: `pgs-${n}`, password, role: 'teacher' });
+  }, PASSWORD);
+  await db.query(`insert into classes (academic_year_id, level_id, track_id, name, homeroom_teacher_id)
+    select $1, l.id, t.id, v.name, case when v.name = 'PGS 7A' then u.id end from levels l, tracks t, neon_auth."user" u,
+      (values ('PGS 7A', 'G7'), ('PGS 8A', 'G8')) v(name, level)
+    where l.code = v.level and t.code = 'COMMON' and u.email = 'pgs-home@school.invalid'`, [year]);
+  await db.query(`insert into class_teachers (class_id, subject_id, teacher_id) select c.id, s.id, u.id
+    from classes c, subjects s, neon_auth."user" u where c.name like 'PGS %' and s.code = 'MATH' and u.email = 'pgs-math@school.invalid'`);
+  await db.query(`insert into students (student_code, full_name_km, full_name_en, sex, birth_date)
+    select 'PGS-' || lpad(n::text, 2, '0'), 'តេស្ត សិស្ស ' || n, 'Test Student ' || n, 'F', '2014-03-05' from generate_series(1, 12) n`);
+  await db.query(`insert into enrollments (student_id, class_id, academic_year_id) select s.id, c.id, $1 from students s
+    join classes c on c.name = case when s.student_code <= 'PGS-10' then 'PGS 7A' else 'PGS 8A' end where s.student_code like 'PGS-%'`, [year]);
+
+  // Admin sets the maximum
+  await admin.reload();
+  await ready(admin);
+  await go(admin, 'subjects');
+  await choose(admin, '#place', 'ថ្នាក់ទី៧');
+  await pressRow(admin, 'MATH', 'button.pick');
+  await admin.waitForSelector('#panel [name=max_score]');
+  const setMax = (v) => admin.$eval('#panel [name=max_score]', (e, x) => { e.value = x; }, v);
+  await setMax('0');
+  await admin.click('#panel .main');
+  check('max: 0 is marked in red', await admin.waitForSelector('[data-field=max_score] .field-error').then(() => true, () => false));
+  await setMax('20');
+  check('max: admin sets 20', !(await saved(admin)).error && await admin.waitForFunction(() => [...document.querySelectorAll('#list li')].some((l) => l.textContent.includes('MATH') && l.textContent.includes('២០'))).then(() => true, () => false));
+  await layout(admin, 'admin subjects');
+
+  // Teacher enters scores
+  const [math, home] = await Promise.all([enter('pgs-math', PASSWORD, 'teacher'), enter('pgs-home', PASSWORD, 'teacher')]);
+  await go(math, 'scores');
+  await title(math, 'PGS 7A');
+  const options = await math.$$eval('#score-subject option', (l) => l.map((o) => o.textContent));
+  check('scores: only the assigned subject', options.join() === 'គណិតវិទ្យា', options);
+  check('scores: all students in one table, all empty', (await boxes(math)).length === 10 && (await boxes(math)).every((v) => v === ''));
+  check('scores: today\'s semester is chosen', await math.$eval('#score-term', (e) => e.selectedOptions[0].textContent) === 'ឆមាសទី១', await math.$eval('#score-term', (e) => e.selectedOptions[0].textContent));
+  await type(math, 0, '0'); await type(math, 1, '17,5'); await type(math, 2, '១២'); await type(math, 3, '21'); await type(math, 4, '-1');
+  await math.click('#panel .main');
+  await math.waitForSelector('.field-error');
+  const marked = await math.$$eval('.scores tbody tr', (l) => l.map((r, i) => (r.querySelector('.field-error') ? i : -1)).filter((i) => i >= 0));
+  check('scores: 21 of 20 and -1 are marked, first one focused, nothing saved', marked.join() === '3,4'
+    && await math.evaluate(() => document.activeElement === document.querySelectorAll('.score input')[3])
+    && (await db.query(`select 1 from scores s join students t on t.id = s.student_id where t.student_code like 'PGS-%'`)).rowCount === 0, marked);
+  await layout(math, 'score errors');
+  math.agree = false;
+  math.asked = [];
+  await choose(math, '#score-term', 'ទី២');
+  await new Promise((r) => { setTimeout(r, 300); });
+  check('scores: changing the semester with unsaved scores asks; "no" keeps them', math.asked.length === 1 && (await boxes(math))[1] === '17,5'
+    && (await math.$eval('#score-term', (e) => e.selectedOptions[0].textContent)) === 'ឆមាសទី១', math.asked);
+  math.agree = true;
+  await type(math, 3, '20'); await type(math, 4, '');
+  check('scores: saved together', !(await saved(math)).error);
+  await math.waitForFunction(() => document.querySelector('.scores .changed').textContent);
+  check('scores: 0 stays 0, empty stays empty, 17,5 and Khmer digits are read', (await boxes(math)).slice(0, 5).join('|') === '0|17.5|12|20|', await boxes(math));
+  const who = await math.$$eval('.scores .changed', (l) => l.slice(0, 5).map((e) => e.textContent));
+  check('scores: who and when', who[0].startsWith('PGS math, ') && /[០-៩]{2}:[០-៩]{2}$/.test(who[0]) && who[4] === '', who);
+  await math.focus('.score input');
+  await math.keyboard.press('Enter');
+  check('scores: Enter goes to the next student', await math.evaluate(() => document.activeElement === document.querySelectorAll('.score input')[1]));
+  const bar = [];
+  for (const [w, h] of [[1366, 768], [360, 740]]) {
+    await math.setViewport({ width: w, height: h });
+    await math.evaluate(() => document.querySelectorAll('.score input')[2].scrollIntoView({ block: 'center' }));
+    bar.push(await math.evaluate(() => { const r = document.querySelector('#panel .main').getBoundingClientRect(); return r.top > 0 && r.bottom <= window.innerHeight; }));
+  }
+  check('scores: Save stays in view', bar.every(Boolean), bar);
+  await math.setViewport({ width: 1366, height: 768 });
+  await layout(math, 'scores');
+
+  // Homeroom teacher: sees everything, edits nothing
+  await go(home, 'scores');
+  await title(home, 'PGS 7A');
+  await choose(home, '#score-subject', 'គណិតវិទ្យា');
+  await title(home, 'គណិតវិទ្យា');
+  check('homeroom: sees the scores, no boxes and no Save', (await home.$$eval('.scores .score', (l) => l.map((e) => e.textContent))).slice(0, 5).join('|') === '០|១៧.៥|១២|២០|មិនទាន់បញ្ចូល'
+    && await home.$$eval('#panel input, #panel .main', (l) => l.length) === 0);
+  check('homeroom: all subjects, view only', await home.$$eval('#score-subject option', (l) => l.length > 8 && l.every((o) => o.textContent.includes('មើលតែប៉ុណ្ណោះ'))));
+  const refused = await home.evaluate(async () => {
+    const { api } = await import('/src/api.js');
+    const v = (id) => document.querySelector(id).value;
+    const path = `/classes/${v('#score-class')}/scores/${v('#score-subject')}/${v('#score-term')}`;
+    const { rows } = await api('GET', path);
+    return api('PUT', path, { scores: [{ student_id: rows[0].id, score: 5, seen: rows[0].changed_at }] }).then(() => 'ALLOWED', (e) => e.code);
+  });
+  check('homeroom: the API refuses too', refused === 'forbidden', refused);
+  await layout(home, 'homeroom scores');
+
+  // Two people at once
+  await type(math, 0, '9'); await type(math, 5, '8');
+  await admin.evaluate(async (path) => {
+    const { api } = await import('/src/api.js');
+    const { rows } = await api('GET', path);
+    await api('PUT', path, { scores: [{ student_id: rows[0].id, score: 3, seen: rows[0].changed_at }] });
+  }, await math.evaluate(() => `/classes/${document.querySelector('#score-class').value}/scores/${document.querySelector('#score-subject').value}/${document.querySelector('#score-term').value}`));
+  await math.click('#panel .main');
+  await math.waitForFunction((n) => document.querySelector('.scores .changed').textContent.startsWith(n) && document.querySelector('.field-error'), {}, 'admin');
+  check('conflict: the row is marked, shows who changed it, and the typed scores stay', (await boxes(math))[0] === '9' && (await boxes(math))[5] === '8');
+  check('conflict: saving again works', !(await saved(math)).error);
+  await math.waitForFunction(() => document.querySelector('.scores .changed').textContent.startsWith('PGS math'));
+  check('conflict: history has every step', (await db.query(`select 1 from score_audit a join scores s on s.id = a.score_id
+    join students t on t.id = s.student_id where t.student_code = 'PGS-01'`)).rowCount === 3);
+  await type(math, 0, '');
+  await saved(math);
+  check('scores: clearing makes it empty, not 0', (await db.query(`select score from scores s join students t on t.id = s.student_id where t.student_code = 'PGS-01'`)).rows[0].score === null);
+  await math.click('#lang-en');
+  await math.waitForFunction(() => document.querySelector('#list h2').textContent === 'Scores');
+  check('scores: English', (await math.$eval('.scores caption', (e) => e.textContent)).includes('Maximum score 20'));
+  await layout(math, 'scores English');
+  await math.click('#lang-km');
+
+  // The maximum is fixed now
+  await setMax('10');
+  check('max: refused after scores exist, beside the box', (await saved(admin)).error && await admin.waitForSelector('[data-field=max_score] .field-error').then(() => true, () => false));
+
+  // Students tab
+  await go(math, 'students');
+  const list = () => math.$$eval('#list li', (l) => l.map((e) => e.innerText.replace(/\s+/g, ' ')));
+  check('students: class name on every row', (await list()).length === 12 && (await list()).every((r) => /PGS [78]A/.test(r)));
+  await choose(math, '#class-filter', 'PGS 8A');
+  check('students: class filter', (await list()).length === 2, await list());
+  await pressRow(math, 'PGS-11', 'button.pick');
+  const details = await math.$eval('#panel .details', (e) => e.innerText);
+  check('students: details', ['PGS-11', 'PGS 8A', 'Test Student 11', 'ស្រី', '០៥/០៣/២០១៤'].every((w) => details.includes(w)), details);
+  await layout(math, 'teacher students');
+
+  // Password reset
+  await go(admin, 'accounts');
+  check('reset: a button for each account', await admin.$$eval('#list li', (l) => l.length > 2 && l.every((e) => [...e.querySelectorAll('button')].some((b) => b.textContent === 'ដាក់ password ថ្មី'))));
+  await layout(admin, 'accounts');
+  const passwordForm = async () => {
+    await pressRow(admin, 'pgs-math', 'button.plain');
+    await title(admin, 'PGS math');
+  };
+  await passwordForm();
+  await admin.type('#panel [name=password]', 'short');
+  await admin.click('#panel .main');
+  check('reset: a short password is marked', await admin.waitForSelector('[data-field=password] .field-error').then(() => true, () => false));
+  await admin.$eval('#panel [name=password]', (e) => { e.value = ''; });
+  await admin.type('#panel [name=password]', NEW_PASSWORD);
+  const done = await saved(admin);
+  check('reset: saved', !done.error && done.text.includes('pgs-math'), done);
+  const old = await login('pgs-math', PASSWORD);
+  check('reset: the old password is refused', await old.waitForSelector('#message.is-error').then(() => true, () => false));
+  check('reset: the new password works', await enter('pgs-math', NEW_PASSWORD, 'teacher').then(() => true, () => false));
+  await math.reload();
+  check('reset: the old sign-in is closed', await math.waitForSelector('#login-form').then(() => true, () => false));
+  const teacherTry = await home.evaluate(async () => {
+    const { resetPassword } = await import('/src/auth.js');
+    return resetPassword('00000000-0000-0000-0000-000000000000', 'Made-up-pass-3').then(() => 'ALLOWED', (e) => e.code);
+  });
+  check('reset: a teacher cannot do it', teacherTry === 'refused', teacherTry);
+} catch (err) {
+  check('run', false, err.message);
+} finally {
+  await cleanUp();
+  await db.end();
+  await browser.close();
+}
+console.log(failed ? `${failed} failed` : 'all passed');
+process.exitCode = failed ? 1 : 0;

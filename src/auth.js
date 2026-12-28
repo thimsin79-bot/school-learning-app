@@ -62,6 +62,23 @@ export async function createAccount({ name, username, password, role }) {
   }
 }
 
+// Admin only (Neon Auth refuses anyone else). Sets a new password and signs the
+// account out everywhere. An admin who changes their own password stays signed in.
+// Throws an Error with a code: 'refused', 'network', or 'sessions_open' when the
+// password was changed but the old sign-ins could not be closed.
+export async function resetPassword(userId, newPassword, isSelf) {
+  const run = async (work, refused) => {
+    try {
+      const { error } = await work();
+      if (error) throw error;
+    } catch (e) {
+      throw Object.assign(new Error(e?.message || 'reset failed'), { code: refused ?? (isAuthApiError(e) || e?.status ? 'refused' : 'network') });
+    }
+  };
+  await run(() => authClient.admin.setUserPassword({ userId, newPassword }));
+  if (!isSelf) await run(() => authClient.admin.revokeUserSessions({ userId }), 'sessions_open');
+}
+
 export async function endSession() {
   await authClient.signOut();
 }

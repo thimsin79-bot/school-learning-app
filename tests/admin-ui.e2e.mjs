@@ -76,7 +76,7 @@ const press = (words, inside = 'body') => page.evaluate((w, i) => {
 const pick = (words) => page.evaluate((w) => [...document.querySelectorAll('#list li')].find((x) => x.textContent.includes(w)).querySelector('button.pick').click(), words);
 const result = () => page.waitForFunction(() => {
   const r = document.querySelector('#panel .result');
-  return r?.textContent && !r.textContent.includes('កំពុង') ? { text: r.textContent, error: r.classList.contains('error') } : null;
+  return r?.textContent && !r.textContent.includes('កំពុងរក្សា') ? { text: r.textContent, error: r.classList.contains('error') } : null;
 }).then((h) => h.jsonValue());
 const submit = async () => { await page.click('#panel .main'); return result(); };
 const rows = () => page.$$eval('#list li', (l) => l.filter((x) => !x.hidden).map((x) => x.innerText.replace(/\s+/g, ' ')));
@@ -240,7 +240,8 @@ try {
   await go('years');
   await pick(YEAR);
   await press('លុបឆ្នាំសិក្សា', '#panel');
-  check('years: a year in use cannot be deleted', (await result()).error);
+  const inUse = await result();
+  check('years: a year in use cannot be deleted, and the message says why', inUse.error && inUse.text.includes('កំពុងប្រើ'), inUse);
   await page.click('#lang-en');
   await page.waitForFunction(() => document.querySelector('#list h2').textContent === 'School years');
   await go('students');

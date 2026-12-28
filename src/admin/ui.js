@@ -52,6 +52,7 @@ export const button = (key, onclick, kind = 'plain') => el('button', { type: 'bu
 const ERROR_KEYS = new Set(['duplicate', 'in_use', 'missing', 'too_long', 'invalid', 'bad_date', 'date_order',
   'term_outside_year', 'terms_overlap', 'bad_code', 'bad_hours', 'bad_track', 'wrong_role', 'network',
   'unauthorized', 'forbidden', 'not_found', 'no_rows', 'too_many_rows', 'encoding', 'columns', 'exists',
+  'bad_score', 'score_conflict', 'score_locked', 'not_in_class', 'no_scores', 'bad_max', 'sessions_open',
   'bad_username', 'bad_password', 'bad_number', 'bad_video', 'file_type', 'file_missing', 'file_big', 'upload']);
 export function errorKey(err) {
   if (!ERROR_KEYS.has(err.code)) console.error(err);
@@ -116,7 +117,7 @@ export async function save(action, key = 'saved') {
     app.notice = { key, detail: typeof detail === 'string' ? detail : '' };
     if (sending && open?.node === sending) open.start = read(sending); // saved, so not dirty
   } catch (err) {
-    app.notice = { key: errorKey(err), error: true, code: err.code };
+    app.notice = { key: errorKey(err), error: true, code: err.code, rows: err.rows };
     app.showNotice?.();
     return false;
   }
@@ -249,8 +250,11 @@ function showErrors(node, errors, focus = false) {
 // onSubmit gets the plain values. It should call save().
 // key names the form, so its typed text can be kept when it is drawn again.
 // serverErrors: { code: [field, text key] } puts an answer of the API beside a field.
+// The API may also name wrong rows; rowField(id) gives the field of a row.
+// onRefused runs after those errors are shown.
+// body replaces the usual list of boxes, for example with a table.
 // A field may have required, and check(value, values, input) that returns a text key.
-export function form({ key, title, fields: rows, submit = 'save', onSubmit, notice = true, serverErrors = {}, errors, isDirty: dirty }) {
+export function form({ key, title, fields: rows, submit = 'save', onSubmit, notice = true, serverErrors = {}, errors, isDirty: dirty, body, rowField, onRefused }) {
   const fields = rows.filter(Boolean).flatMap((f) => f.fields ?? f);
   const send = el('button', { type: 'submit', class: 'main', form: 'panel-form' }, t(submit));
   const result = el('p', { class: 'result', role: 'status' });
@@ -283,8 +287,12 @@ export function form({ key, title, fields: rows, submit = 'save', onSubmit, noti
       send.disabled = false;
       const [name, text] = (ok === false && serverErrors[app.notice?.code]) || [];
       if (name) showErrors(node, { [name]: text ?? app.notice.key }, true);
+      if (ok === false && rowField && app.notice?.rows) {
+        showErrors(node, Object.fromEntries(app.notice.rows.map((id) => [rowField(id), app.notice.key])), true);
+      }
+      if (ok === false) onRefused?.(app.notice?.code);
     },
-  }, el('h2', {}, title), rows.filter(Boolean).map(fieldRow),
+  }, el('h2', {}, title), body ?? rows.filter(Boolean).map(fieldRow),
   // The frame moves this bar to the end of the panel, where it stays in view.
   el('div', { class: 'actions' }, result, send));
   function fixed(event) {

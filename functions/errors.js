@@ -1,9 +1,11 @@
 // An error the browser may see: an HTTP status and a short code it can translate.
+// rows: ids of the rows that are wrong, when a request has many.
 export class ApiError extends Error {
-  constructor(status, code) {
+  constructor(status, code, rows) {
     super(code);
     this.status = status;
     this.code = code;
+    this.rows = rows;
   }
 }
 
@@ -11,11 +13,17 @@ export class ApiError extends Error {
 const DB_ERRORS = {
   23505: [409, 'duplicate'],
   23503: [409, 'in_use'],
+  23001: [409, 'in_use'],
   23514: [400, 'invalid'],
   '22P02': [400, 'invalid'],
   22007: [400, 'invalid'],
   22008: [400, 'invalid'],
   42501: [403, 'forbidden'],
+  // Raised by the score rules in the database.
+  SC001: [400, 'bad_score'],
+  SC002: [400, 'not_in_class'],
+  SC003: [409, 'score_locked'],
+  SC004: [400, 'no_scores'],
 };
 
 export function toApiError(err) {

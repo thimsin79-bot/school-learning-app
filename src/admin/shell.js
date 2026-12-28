@@ -44,6 +44,8 @@ function draw() {
   left.replaceChildren();
   panel.replaceChildren();
   panel.hidden = false;
+  // A wide page puts its form under the list, over the full width.
+  document.querySelector('.desk').classList.toggle('wide', Boolean(page.wide));
   const message = (text, action) => {
     panel.hidden = true;
     left.append(el('div', { class: 'sheet' }, el('p', { class: 'empty', role: 'status' }, text), action));
@@ -123,6 +125,7 @@ export async function start(options) {
   await setLang(currentLang());
   const current = await requireRole(area.role);
   if (current) {
+    app.user = current.user;
     $('user-name').textContent = current.user.name || current.user.email;
     $('content').hidden = false;
     draw();

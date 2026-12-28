@@ -355,3 +355,39 @@ textarea:focus-visible { outline: 3px solid var(--chalk-yellow); outline-offset:
 .media audio { width: 100%; }
 .media input[type='file'] { width: 100%; min-height: 44px; padding: 0.5rem; border-radius: 6px; background: var(--page); }
 .media .danger { margin-top: 0; }
+
+/* Score table: a full-width page with the choices above it */
+.note { margin: 0.5rem 0 0; }
+.choosers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0.75rem 1rem; }
+.choosers select { width: 100%; }
+.desk.wide .create form { display: block; }
+.scores { width: 100%; border-collapse: collapse; background: var(--page); border-radius: 6px; }
+.scores caption { padding: 0.25rem 0 0.75rem; text-align: left; color: var(--ink-soft); }
+.scores caption span { display: inline-block; margin-right: 1.25rem; }
+.scores thead th { padding: 0.5rem 0.875rem; text-align: left; font-size: 0.9375rem; color: var(--ink-soft); }
+.scores tbody tr { border-top: 1px solid var(--rule); }
+.scores tbody :is(th, td) { padding: 0.5rem 0.875rem; font-weight: 400; text-align: left; line-height: 1.5; vertical-align: top; overflow-wrap: anywhere; }
+.scores tbody strong { display: block; font-weight: 600; }
+.scores small, .scores .changed { font-size: 0.9375rem; color: var(--ink-soft); }
+.scores thead th:first-child { width: 26rem; max-width: 40%; }
+.scores thead th:nth-child(2) { width: 17rem; }
+.scores .score input { display: block; width: 6rem; height: 2.75rem; padding: 0 0.75rem; border: 1px solid var(--ink-soft); border-radius: 6px; background: var(--page); text-align: right; font-weight: 600; }
+.scores .score span { font-weight: 600; }
+.scores .score .none { font-weight: 400; color: var(--ink-soft); }
+@media (max-width: 639px) {
+  .scores thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .scores tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: 0.5rem 0.75rem; }
+  .scores tbody :is(th, td) { padding: 0; }
+  .scores .score { width: auto; max-width: 9rem; padding-left: 0.75rem; }
+  .scores .changed { grid-column: 1 / -1; }
+}
+@media (min-width: 960px) {
+  .desk.wide { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  .desk.wide .create { position: static; max-height: none; overflow: visible; }
+}
+
+/* Student details */
+.details { margin: 0.5rem 0 0; padding-bottom: 1.25rem; }
+.details div { padding: 0.5rem 0; border-top: 1px solid var(--rule); }
+.details dt { font-size: 0.9375rem; color: var(--ink-soft); }
+.details dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
