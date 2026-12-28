@@ -21,10 +21,35 @@
       <ul class="students" id="students"></ul>
       <p id="status" role="status"></p>
       <button type="button" id="retry-btn" data-i18n="retry" hidden>សាកម្ដងទៀត</button>
+
+      <form id="create-form" novalidate>
+        <h2 data-i18n="create_title">បង្កើតគណនី</h2>
+        <label for="new-name" data-i18n="create_name">ឈ្មោះពេញ</label>
+        <input id="new-name" name="name" autocomplete="off" maxlength="100">
+        <label for="new-username" data-i18n="user_label">អ្នកប្រើ</label>
+        <input id="new-username" name="username" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30" aria-describedby="username-hint">
+        <p class="hint" id="username-hint" data-i18n="create_username_hint"></p>
+        <label for="new-role" data-i18n="create_role">តួនាទី</label>
+        <select id="new-role" name="role">
+          <option value="" data-i18n="create_choose_role">ជ្រើសរើសតួនាទី</option>
+          <option value="student" data-i18n="role_student">សិស្ស</option>
+          <option value="parent" data-i18n="role_parent">ឪពុកម្ដាយ</option>
+          <option value="teacher" data-i18n="role_teacher">គ្រូ</option>
+          <option value="admin" data-i18n="role_admin">អ្នកគ្រប់គ្រង</option>
+        </select>
+        <label for="new-password" data-i18n="password_label">លេខសម្ងាត់</label>
+        <input id="new-password" name="password" type="password" autocomplete="new-password" maxlength="128" aria-describedby="password-hint">
+        <p class="hint" id="password-hint" data-i18n="create_password_hint"></p>
+        <label class="check"><input type="checkbox" id="show-password"> <span data-i18n="create_show_password">បង្ហាញលេខសម្ងាត់</span></label>
+        <button type="submit" id="create-btn" data-i18n="create_title">បង្កើតគណនី</button>
+        <p role="status"><span id="create-message"></span> <strong id="created-name"></strong></p>
+      </form>
+
       <button type="button" class="secondary" id="logout-btn" data-i18n="logout">ចេញ</button>
     </section>
   </main>
 
+  <script type="module" src="../../src/create-user.js"></script>
   <script type="module" src="../../src/role-page.js"></script>
 </body>
 </html>

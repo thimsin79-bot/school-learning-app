@@ -28,5 +28,19 @@
   "empty_admin": "There are no students yet.",
   "empty_teacher": "This account has no classes yet.",
   "error_data": "Cannot load the data. Check the internet and try again.",
-  "retry": "Try again"
+  "retry": "Try again",
+  "create_title": "Create account",
+  "create_name": "Full name",
+  "create_role": "Role",
+  "create_choose_role": "Choose a role",
+  "create_username_hint": "3 to 30 characters: a-z, 0-9, and . _ - between them",
+  "create_password_hint": "At least 10 characters",
+  "create_show_password": "Show password",
+  "create_saving": "Creating the account...",
+  "create_done": "Account created. User:",
+  "create_missing": "Fill in every box and choose a role.",
+  "create_bad_username": "This user name cannot be used. Use 3 to 30 characters: a-z, 0-9, and . _ - between them.",
+  "create_bad_password": "The password must have at least 10 characters.",
+  "create_exists": "This user name is already taken. Choose another one.",
+  "create_failed": "The account was not created. Sign in again, then try once more."
 }

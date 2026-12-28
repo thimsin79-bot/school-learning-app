@@ -45,6 +45,23 @@ export async function signIn(username, password) {
   }
 }
 
+// Admin only (Neon Auth refuses anyone else). Creates an account with an app role.
+// Throws an Error with a code: 'exists', 'refused' or 'network'.
+export async function createAccount({ name, username, password, role }) {
+  try {
+    const { data, error } = await authClient.admin.createUser({
+      email: toLoginEmail(username), password, name, role,
+    });
+    if (error) throw error;
+    return data.user;
+  } catch (e) {
+    const err = new Error(e?.message || 'create account failed');
+    if (/already exists/i.test(`${e?.code} ${e?.message}`)) err.code = 'exists';
+    else err.code = isAuthApiError(e) || e?.status ? 'refused' : 'network';
+    throw err;
+  }
+}
+
 export async function endSession() {
   await authClient.signOut();
 }
