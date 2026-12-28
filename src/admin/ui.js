@@ -19,6 +19,16 @@ export const loginName = (email) => email.replace(/@school\.invalid$/, '');
 export const usersWithRole = (role) => app.setup.users.filter((u) => u.role === role);
 export const userOption = (u) => [u.id, `${u.name} (${loginName(u.email)})`];
 
+// Check boxes for the stages of a teacher, and reading them back.
+export const stageFields = (chosen = []) => ({ type: 'group', name: 'stages', label: t('teacher_stages'),
+  fields: app.setup.stages.map((s) => ({ name: `stage_${s.code}`, label: nameOf(s), type: 'checkbox', value: chosen.includes(s.id) })) });
+export function readStages(values) {
+  const ids = app.setup.stages.filter((s) => values[`stage_${s.code}`] === 'on').map((s) => s.id);
+  if (!ids.length) throw Object.assign(new Error('no stage'), { code: 'stage_missing' });
+  return ids;
+}
+export const stageNames = (user) => app.setup.stages.filter((s) => user.stage_ids.includes(s.id)).map(nameOf).join(', ');
+
 // "Grade 11 Science": every level and track pair the curriculum has.
 export function levelTracks() {
   const { levels, tracks, level_tracks: pairs } = app.setup;
@@ -53,7 +63,7 @@ const ERROR_KEYS = new Set(['duplicate', 'in_use', 'missing', 'too_long', 'inval
   'term_outside_year', 'terms_overlap', 'bad_code', 'bad_hours', 'bad_track', 'wrong_role', 'network',
   'unauthorized', 'forbidden', 'not_found', 'no_rows', 'too_many_rows', 'encoding', 'columns', 'exists',
   'bad_score', 'score_conflict', 'score_locked', 'not_in_class', 'no_scores', 'bad_max', 'no_test', 'bad_month', 'month_locked', 'results_locked', 'reason_missing',
-  'status_changed', 'not_complete', 'score_needed', 'sessions_open',
+  'status_changed', 'not_complete', 'score_needed', 'wrong_stage', 'stage_in_use', 'stage_missing', 'sessions_open',
   'bad_username', 'bad_password', 'bad_number', 'bad_video', 'file_type', 'file_missing', 'file_big', 'upload']);
 export function errorKey(err) {
   if (!ERROR_KEYS.has(err.code)) console.error(err);
@@ -184,7 +194,7 @@ function control(field, id) {
 function fieldRow(field) {
   const id = `f-${field.name}`;
   const props = (kind) => ({ class: `field ${kind}`, 'data-field': field.name });
-  if (field.type === 'group') return el('fieldset', { class: 'field pair' }, el('legend', {}, field.label), field.fields.map(fieldRow));
+  if (field.type === 'group') return el('fieldset', { class: `field pair ${field.name ?? ''}` }, el('legend', {}, field.label), field.fields.map(fieldRow));
   if (field.type === 'radios') {
     return el('fieldset', props('roles'), el('legend', {}, field.label), field.options.map(([value, label]) => el('label', {},
       el('input', { type: 'radio', name: field.name, value, checked: field.value === value }), el('span', {}, label))));

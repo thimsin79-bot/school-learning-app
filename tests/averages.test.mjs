@@ -33,6 +33,7 @@ before(async () => {
     insert into neon_auth."user" (id, email, name, role) values
       ('${ADMIN}', '1', 'Admin', 'admin'), ('${MATH_T}', '2', 'Math', 'teacher'), ('${HOMEROOM}', '3', 'Homeroom', 'teacher'),
       ('${PARENT}', '4', 'Parent', 'parent'), ('${KID}', '5', 'Kid', 'student'), ('${OTHER_HOME}', '6', 'Other', 'teacher');
+    insert into teacher_stages (teacher_id, stage_id) select u.id, s.id from neon_auth."user" u, stages s where u.role = 'teacher';
     insert into academic_years (id, name, start_date, end_date, is_current) values ('${YEAR}', 'now', '2030-10-01', '2031-08-31', true);
     insert into terms (id, academic_year_id, semester, start_date, end_date) values
       ('${T1}', '${YEAR}', 1, '2030-10-01', '2031-02-28'), ('${T2}', '${YEAR}', 2, '2031-03-01', '2031-08-31');
@@ -195,7 +196,6 @@ test('who sees averages: admin and the homeroom teacher of the class only', asyn
     await assert.rejects(averages(who), (err) => ['forbidden', 'not_found'].includes(err.code));
     assert.deepEqual(await as(who, async () => (await db.query('select * from period_averages($1)', [C1])).rows), []);
   }
-  await refuses(call(HOMEROOM, 'PUT', path('MATH', T1, 10), { scores: [{ student_id: S1, score: 1 }] }), 'forbidden');
   for (const who of [PARENT, KID, OTHER_HOME]) await assert.rejects(call(who, 'GET', path('MATH', T1, 10)), (err) => ['forbidden', 'not_found'].includes(err.code));
   const list = async (who) => (await call(who, 'GET', '/scores/classes')).map((c) => [c.name, c.has_results]);
   assert.deepEqual([await list(MATH_T), await list(HOMEROOM)], [[['1A', false]], [['1A', true]]]);

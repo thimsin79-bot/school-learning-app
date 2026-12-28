@@ -122,6 +122,8 @@ try {
     for (const n of ['math', 'home']) await createAccount({ name: `PGS ${n}`, username: `pgs-${n}`, password, role: 'teacher' });
     for (const role of ['student', 'parent']) await createAccount({ name: `PGS ${role}`, username: `pgs-${role}`, password, role });
   }, PASSWORD);
+  await db.query(`insert into teacher_stages (teacher_id, stage_id) select u.id, s.id from neon_auth."user" u, stages s
+    where u.email in ('pgs-math@school.invalid', 'pgs-home@school.invalid') and s.code = 'LOWER_SEC'`);
   await db.query(`insert into classes (academic_year_id, level_id, track_id, name, homeroom_teacher_id)
     select $1, l.id, t.id, v.name, case when v.name = 'PGS 7A' then u.id end from levels l, tracks t, neon_auth."user" u,
       (values ('PGS 7A', 'G7'), ('PGS 8A', 'G8')) v(name, level)
@@ -194,23 +196,23 @@ try {
   await math.setViewport({ width: 1366, height: 768 });
   await layout(math, 'scores');
 
-  // Homeroom teacher: sees everything, edits nothing
+  // Homeroom teacher: enters every subject of the class
   await go(home, 'scores');
   await title(home, 'PGS 7A');
   await choose(home, '#score-subject', 'គណិតវិទ្យា');
   await title(home, 'គណិតវិទ្យា');
-  check('homeroom: sees the scores, no boxes and no Save', (await home.$$eval('.scores .score', (l) => l.map((e) => e.textContent))).slice(0, 5).join('|') === '០|១៧.៥|១២|២០|មិនទាន់បញ្ចូល'
-    && await home.$$eval('#panel input, #panel .main', (l) => l.length) === 0);
-  check('homeroom: all subjects, view only', await home.$$eval('#score-subject option', (l) => l.length > 8 && l.every((o) => o.textContent.includes('មើលតែប៉ុណ្ណោះ'))));
-  const refused = await home.evaluate(async () => {
-    const { api } = await import('/src/api.js');
-    const v = (id) => document.querySelector(id).value;
-    const path = `/classes/${v('#score-class')}/scores/${v('#score-subject')}/${v('#score-term')}`;
-    const { rows } = await api('GET', path);
-    return api('PUT', path, { scores: [{ student_id: rows[0].id, score: 5, seen: rows[0].changed_at }] }).then(() => 'ALLOWED', (e) => e.code);
-  });
-  check('homeroom: the API refuses too', refused === 'forbidden', refused);
+  check('homeroom: sees the scores of the subject teacher, in boxes', (await boxes(home)).slice(0, 5).join('|') === '0|17.5|12|20|', await boxes(home));
+  check('homeroom: all subjects, none view only', await home.$$eval('#score-subject option', (l) => l.length > 8 && l.every((o) => !o.textContent.includes('មើលតែប៉ុណ្ណោះ'))));
+  await choose(home, '#score-subject', 'ភាសាខ្មែរ');
+  await title(home, 'ភាសាខ្មែរ');
+  await type(home, 9, '7');
+  check('homeroom: saves a subject without a teacher', !(await saved(home)).error);
   await layout(home, 'homeroom scores');
+  const refused = await math.evaluate(async () => {
+    const { api } = await import('/src/api.js');
+    return api('GET', '/homeroom/classes').then((l) => l.length);
+  });
+  check('subject teacher: no class to manage', refused === 0, refused);
 
   // Two people at once
   await type(math, 0, '9'); await type(math, 5, '8');
@@ -408,6 +410,36 @@ try {
   const details = await math.$eval('#panel .details', (e) => e.innerText);
   check('students: details', ['PGS-11', 'PGS 8A', 'Test Student 11', 'ស្រី', '០៥/០៣/២០១៤'].every((w) => details.includes(w)), details);
   await layout(math, 'teacher students');
+
+  check('students: a subject teacher only reads', await math.$('#panel form') === null && !(await math.$eval('#list', (e) => e.innerText)).includes('បន្ថែមសិស្ស'));
+  await go(home, 'students');
+  await home.evaluate(() => [...document.querySelectorAll('#list button')].find((b) => b.textContent === 'បន្ថែមសិស្ស').click());
+  await home.waitForSelector('#panel [name=student_code]');
+  const put = (name, value) => home.$eval(`#panel [name=${name}]`, (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, value);
+  await put('student_code', 'PGS-11'); await put('full_name_km', 'តេស្ត ថ្មី');
+  check('homeroom: a student of another class is refused', (await saved(home)).error && await home.$('[data-field=student_code] .field-error') !== null);
+  await put('student_code', 'PGS-NEW');
+  check('homeroom: adds a student', !(await saved(home)).error);
+  await layout(home, 'homeroom students');
+  await pressRow(home, 'PGS-NEW', 'button.pick');
+  await home.waitForFunction(() => document.querySelector('#panel h2')?.textContent === 'តេស្ត ថ្មី');
+  await put('full_name_km', 'តេស្ត កែហើយ');
+  check('homeroom: changes the name', !(await saved(home)).error && (await db.query(`select 1 from students where student_code = 'PGS-NEW' and full_name_km = 'តេស្ត កែហើយ'`)).rowCount === 1);
+  await layout(home, 'homeroom student');
+  await home.click('#panel .danger');
+  await home.waitForFunction(() => ![...document.querySelectorAll('#list li')].some((l) => l.textContent.includes('PGS-NEW')));
+  check('homeroom: takes the student out; the student is kept', (await db.query(`select e.status from enrollments e join students s on s.id = e.student_id where s.student_code = 'PGS-NEW'`)).rows[0]?.status === 'left');
+
+  // Stages of a teacher
+  await go(admin, 'accounts');
+  await pressRow(admin, 'pgs-math', 'button.pick');
+  await title(admin, 'PGS math');
+  await admin.click('[name=stage_PRIMARY]');
+  check('stages: a second stage is saved', !(await saved(admin)).error);
+  await admin.click('[name=stage_LOWER_SEC]');
+  check('stages: one with a class cannot be removed', (await saved(admin)).error);
+  await layout(admin, 'teacher stages');
+  await admin.click('[name=stage_LOWER_SEC]');
 
   // Password reset
   await go(admin, 'accounts');

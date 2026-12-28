@@ -122,6 +122,11 @@ try {
     await set('name', `PGTEST ${role}`);
     await set('username', `pgtest-${role}`);
     await page.click(`#panel [name=role][value=${role}]`);
+    if (role === 'teacher') {
+      await set('password', PASSWORD);
+      check('accounts: a teacher needs a stage', (await submit()).error);
+      await page.click('#panel [name=stage_LOWER_SEC]');
+    } else check(`accounts: no stages for a ${role}`, await page.$eval('#panel .stages', (e) => e.getClientRects().length === 0));
     await set('password', PASSWORD);
     const r = await submit();
     check(`accounts: create ${role}`, !r.error && r.text.includes(`pgtest-${role}`), r);

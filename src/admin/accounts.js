@@ -1,7 +1,8 @@
 // Login accounts: list, create and set a new password. Neon Auth checks on its server that the
 // caller is an admin, so this form gives no extra power to anyone else.
 import { createAccount, resetPassword } from '../auth.js';
-import { app, button, byId, form, loginName, pick, register, save, select, t } from './ui.js';
+import { api } from '../api.js';
+import { app, button, byId, form, loginName, pick, readStages, register, save, select, stageFields, stageNames, t } from './ui.js';
 
 const MIN_PASSWORD = 10;
 const USERNAME = /^[a-z0-9]+([._-][a-z0-9]+)*$/;
@@ -9,6 +10,7 @@ const ROLES = ['student', 'parent', 'teacher', 'admin'];
 let filter = '';
 let search = '';
 let resetId = null; // the account that gets a new password
+let stagesId = null; // the teacher whose stages are open
 
 const usernameError = (v) => (v.length >= 3 && v.length <= 30 && USERNAME.test(v.toLowerCase()) ? null : 'err_bad_username');
 const passwordError = (v, all, input) => (input.value.length >= MIN_PASSWORD && input.value.length <= 128 ? null : 'err_bad_password');
@@ -19,11 +21,24 @@ export function render(left, panel) {
     title: t('accounts'),
     empty: t('no_match'),
     search: { value: search, onChange: (value) => { search = value; } },
-    tools: [button('create_title', () => pick(() => { resetId = null; })), select({ 'aria-label': t('create_role'), onchange: (e) => { filter = e.target.value; app.redraw(); } },
+    tools: [button('create_title', () => pick(() => { resetId = null; stagesId = null; })), select({ 'aria-label': t('create_role'), onchange: (e) => { filter = e.target.value; app.redraw(); } },
       [['', t('all_roles')], ...ROLES.map((r) => [r, t(`role_${r}`)])], filter)],
-    items: users.map((u) => ({ title: u.name, note: `${loginName(u.email)}, ${t(`role_${u.role}`)}`, selected: u.id === resetId,
-      control: button('reset_password', () => pick(() => { resetId = u.id; })) })),
+    items: users.map((u) => ({ title: u.name, note: [loginName(u.email), t(`role_${u.role}`), u.role === 'teacher' && (stageNames(u) || t('no_stage'))].filter(Boolean).join(', '),
+      selected: u.id === resetId || u.id === stagesId,
+      onPick: u.role === 'teacher' ? () => pick(() => { stagesId = u.id; resetId = null; }) : null,
+      control: button('reset_password', () => pick(() => { resetId = u.id; stagesId = null; })) })),
   }).filter(Boolean));
+
+  const teacher = byId(app.setup.users, stagesId);
+  if (teacher) {
+    panel.append(form({
+      key: `stages:${teacher.id}`,
+      title: teacher.name,
+      fields: [stageFields(teacher.stage_ids)],
+      onSubmit: (v) => save(async () => { await api('PUT', `/teachers/${teacher.id}/stages`, { stage_ids: readStages(v) }); }),
+    }));
+    return;
+  }
 
   const passwordFields = [
     { name: 'password', label: t(byId(app.setup.users, resetId) ? 'new_password' : 'password_label'), type: 'password', required: true, check: passwordError, hint: t('create_password_hint'),
@@ -62,15 +77,19 @@ export function render(left, panel) {
       { name: 'username', label: t('user_label'), required: true, check: usernameError, hint: t('create_username_hint'),
         attrs: { maxlength: 30, autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false' } },
       { name: 'role', label: t('create_role'), type: 'radios', required: true, options: ROLES.map((r) => [r, t(`role_${r}`)]) },
+      stageFields(), // shown only for a teacher, see app.css
       ...passwordFields,
     ],
     onSubmit: (v, node) => save(async () => {
       const account = { name: v.name, username: v.username.toLowerCase(), role: v.role, password: node.elements.password.value };
+      const stage_ids = v.role === 'teacher' && readStages(v);
+      let user;
       try {
-        await createAccount(account);
+        user = await createAccount(account);
       } catch (err) {
         throw err.code === 'refused' ? Object.assign(err, { code: 'forbidden' }) : err;
       }
+      if (stage_ids) await api('PUT', `/teachers/${user.id}/stages`, { stage_ids });
       return account.username;
     }, 'create_done'),
   }));

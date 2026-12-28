@@ -31,7 +31,8 @@ before(async () => {
   await db.exec(`insert into neon_auth."user" (id, email, name, role) values
     ('${ADMIN}', 'a@test.invalid', 'Admin', 'admin'), ('${TEACHER}', 't@test.invalid', 'Teacher', 'teacher'),
     ('${OTHER_TEACHER}', 'o@test.invalid', 'Other', 'teacher'), ('${PARENT}', 'p@test.invalid', 'Parent', 'parent'),
-    ('${STUDENT}', 's@test.invalid', 'Student', 'student'), ('${HOMEROOM}', 'h@test.invalid', 'Homeroom', 'teacher');`);
+    ('${STUDENT}', 's@test.invalid', 'Student', 'student'), ('${HOMEROOM}', 'h@test.invalid', 'Homeroom', 'teacher');
+    insert into teacher_stages (teacher_id, stage_id) select u.id, s.id from neon_auth."user" u, stages s where u.role = 'teacher' and s.code = 'LOWER_SEC';`);
 });
 after(() => db?.close());
 

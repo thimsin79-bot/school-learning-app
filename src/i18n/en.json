@@ -317,5 +317,14 @@
   "err_status_changed": "Someone else has just changed the status. Open the page again.",
   "err_not_complete": "This cannot be locked yet. Scores are missing, or no test months are chosen.",
   "err_score_needed": "A locked score cannot be left empty.",
-  "publish_results": "Publish results"
+  "publish_results": "Publish results",
+  "teacher_stages": "Stages taught",
+  "no_stage": "no stage yet",
+  "no_stage_teachers": "There is no teacher for this stage yet. Set the stages of a teacher under Accounts.",
+  "remove_from_class": "Remove from the class",
+  "remove_from_class_hint": "The student's scores are kept.",
+  "err_wrong_stage": "This teacher does not teach in this stage.",
+  "err_stage_in_use": "This teacher still has a class in the stage you removed. Change the teacher of that class first.",
+  "err_stage_missing": "Choose at least one stage for the teacher.",
+  "err_code_taken": "This code is already used. For a student from another class, contact the admin."
 }

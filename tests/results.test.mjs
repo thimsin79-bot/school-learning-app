@@ -33,6 +33,7 @@ before(async () => {
     insert into neon_auth."user" (id, email, name, role) values
       ('${ADMIN}', '1', 'Admin', 'admin'), ('${MATH_T}', '2', 'Math', 'teacher'), ('${HOMEROOM}', '3', 'Homeroom', 'teacher'),
       ('${PARENT}', '4', 'Parent', 'parent'), ('${KID}', '5', 'Kid', 'student'), ('${OTHER_T}', '6', 'Other', 'teacher'), ('${OTHER_KID}', '7', 'Other kid', 'student');
+    insert into teacher_stages (teacher_id, stage_id) select u.id, s.id from neon_auth."user" u, stages s where u.role = 'teacher';
     insert into academic_years (id, name, start_date, end_date, is_current) values ('${YEAR}', 'now', '2030-10-01', '2031-08-31', true);
     insert into terms (id, academic_year_id, semester, start_date, end_date, test_months) values
       ('${T1}', '${YEAR}', 1, '2030-10-01', '2031-02-28', '{10}'), ('${T2}', '${YEAR}', 2, '2031-03-01', '2031-08-31', '{4}');

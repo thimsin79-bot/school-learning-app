@@ -33,6 +33,7 @@ before(async () => {
       ('${ADMIN}', '1', 'Admin', 'admin'), ('${MATH_T}', '2', 'Math', 'teacher'), ('${KHM_T}', '3', 'Khmer', 'teacher'),
       ('${HOMEROOM}', '4', 'Homeroom', 'teacher'), ('${PARENT}', '5', 'Parent', 'parent'), ('${KID}', '6', 'Kid', 'student'),
       ('${BOTH}', '7', 'Physics', 'teacher');
+    insert into teacher_stages (teacher_id, stage_id) select u.id, s.id from neon_auth."user" u, stages s where u.role = 'teacher';
     insert into academic_years (id, name, start_date, end_date, is_current) values
       ('${YEAR}', 'now', '2030-01-01', '2030-12-31', true), ('${OLD_YEAR}', 'before', '2029-01-01', '2029-12-31', false);
     insert into terms (id, academic_year_id, semester, start_date, end_date) values
@@ -88,13 +89,13 @@ const enter = async (who, values, ...where) => {
 };
 const scoresOf = async (who, ...where) => (await sheet(who, ...where)).rows.map((r) => r.score);
 
-test('choices: own subjects to edit; homeroom sees all subjects but edits none', async () => {
+test('choices: own subjects to edit; homeroom edits all subjects of the class', async () => {
   const list = async (who) => call(who, 'GET', '/scores/classes');
   const [math] = await list(MATH_T);
   assert.deepEqual([math.name, math.terms.length, math.subjects.map((s) => [s.name_en, s.can_edit])], ['7A', 2, [['Mathematics', true]]]);
   const homeroom = await list(HOMEROOM);
   const seven = homeroom.find((c) => c.name === '7A');
-  assert.ok(seven.subjects.length > 8 && seven.subjects.every((s) => !s.can_edit));
+  assert.ok(seven.subjects.length > 8 && seven.subjects.every((s) => s.can_edit));
   assert.deepEqual(homeroom.find((c) => c.name === 'K1A').subjects, [], 'no number scores in kindergarten');
   assert.deepEqual([await list(PARENT), await list(KID)], [[], []]);
 });
@@ -120,10 +121,12 @@ test('wrong numbers: nothing of the request is saved, and the rows are named', a
   assert.deepEqual(await scoresOf(MATH_T), [0, 7.25, null]);
 });
 
-test('only the subject teacher and an admin write; the homeroom teacher reads', async () => {
+test('only the subject teacher, the homeroom teacher and an admin write', async () => {
   assert.deepEqual(await scoresOf(HOMEROOM), [0, 7.25, null]);
-  assert.equal((await sheet(HOMEROOM)).can_edit, false);
-  await refuses(enter(HOMEROOM, { [S1]: 9 }), 'forbidden');
+  assert.equal((await sheet(HOMEROOM)).can_edit, true);
+  await enter(HOMEROOM, { [S2]: 4 }, ids.math, T2); // a subject of another teacher
+  assert.equal((await sheet(MATH_T, ids.math, T2)).rows[1].changed_by, 'Homeroom');
+  await enter(HOMEROOM, { [S2]: null }, ids.math, T2);
   await refuses(sheet(KHM_T), 'forbidden');
   await refuses(call(KHM_T, 'PUT', path(), { scores: [{ student_id: S1, score: 9 }] }), 'forbidden');
   for (const who of [PARENT, KID]) {
@@ -143,7 +146,7 @@ test('the database refuses too, without the API', async () => {
     assert.deepEqual(await sql(who, 'select 1 from score_audit a join scores s on s.id = a.score_id where s.assessment_id = $1', [math]), []);
     assert.deepEqual(await sql(who, 'select * from score_editors($1)', [math]), []);
   }
-  for (const who of [KHM_T, HOMEROOM, PARENT, KID]) {
+  for (const who of [KHM_T, PARENT, KID]) {
     assert.deepEqual(await sql(who, 'update scores set score = 10 where assessment_id = $1 returning id', [math]), []);
     await refuses(sql(who, 'insert into scores (assessment_id, student_id, score) values ($1, $2, 1)', [math, S1]), 'forbidden');
     await refuses(sql(who, 'insert into assessments (class_id, subject_id, term_id) values ($1, $2, $3)', [C7, ids.math, T2]), 'forbidden');

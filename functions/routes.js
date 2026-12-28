@@ -32,7 +32,7 @@ async function me(db) {
 // With this year's class. RLS picks the students.
 const students = (db) => many(db,
   `select s.id, s.student_code, s.full_name_km, s.full_name_en, s.sex, s.birth_date::text as birth_date,
-          c.id as class_id, c.name as class_name
+          c.id as class_id, c.name as class_name, coalesce(public.is_homeroom_of(c.id), false) as can_manage
    from public.students s
    left join (public.enrollments e
      join public.academic_years y on y.id = e.academic_year_id and y.is_current
@@ -52,13 +52,17 @@ async function setup(db) {
                          'start_date', t.start_date::text, 'end_date', t.end_date::text) order by t.semester)
                        from public.terms t where t.academic_year_id = y.id), '[]') as terms
       from public.academic_years y order by y.start_date desc`),
-    levels: await many(db, 'select id, code, name_km, name_en from public.levels order by sort_order'),
+    levels: await many(db, 'select id, code, name_km, name_en, stage_id from public.levels order by sort_order'),
+    stages: await many(db, 'select id, code, name_km, name_en from public.stages order by sort_order'),
     tracks: await many(db, 'select id, code, name_km, name_en from public.tracks order by code'),
     // Which tracks each level has, from the curriculum defaults.
     level_tracks: await many(db, `
       select distinct level_id, track_id from public.level_subjects where academic_year_id is null`),
     subjects: await many(db, 'select id, code, name_km, name_en, parent_id from public.subjects order by code'),
-    users: await many(db, 'select id, name, email, role from public.app_users() order by role, name'),
+    users: await many(db, `
+      select u.id, u.name, u.email, u.role,
+             coalesce((select json_agg(ts.stage_id) from public.teacher_stages ts where ts.teacher_id = u.id), '[]') as stage_ids
+      from public.app_users() u order by u.role, u.name`),
   };
 }
 
@@ -272,6 +276,33 @@ async function setClassTeacher(db, { params, body }) {
     [params.id, subject, teacher]);
 }
 
+// The stages a teacher may be given classes in.
+async function setTeacherStages(db, { params, body }) {
+  if (!Array.isArray(body.stage_ids) || !body.stage_ids.length) throw new ApiError(400, 'stage_missing');
+  const stages = body.stage_ids.map(uuid);
+  await needRole(db, params.id, 'teacher');
+  await db.query('select public.set_teacher_stages($1, $2::uuid[])', [params.id, stages]);
+  return { id: params.id };
+}
+
+// --- Homeroom teacher: the students of the class ---------------------------------------
+
+const homeroomClasses = (db) => many(db,
+  'select c.id, c.name from public.classes c where public.is_homeroom_of(c.id) order by c.name');
+
+// The database checks who may do this, and leaves the code and the account alone.
+async function saveClassStudent(db, { params, body }) {
+  const birth = body.birth_date ? date(body.birth_date) : null;
+  if (birth && birth > new Date().toISOString().slice(0, 10)) throw new ApiError(400, 'bad_date');
+  return one(db, 'select public.save_class_student($1, $2, $3, $4, $5, $6, $7) as id', [params.id, params.student ?? null,
+    params.student ? null : studentCode(body.student_code), text(body.full_name_km), optionalText(body.full_name_en), sex(body.sex), birth]);
+}
+
+async function removeClassStudent(db, { params }) {
+  await db.query('select public.remove_class_student($1, $2)', [params.id, params.student]);
+  return { id: params.student };
+}
+
 // --- Admin: students and parents ------------------------------------------------------
 
 const yearStudents = (db, { params }) => many(db,
@@ -362,6 +393,11 @@ const ROUTES = [
   ['DELETE', '/classes/:id', admin(deleteClass)],
   ['GET', '/classes/:id/subjects', admin(classSubjects)],
   ['PUT', '/classes/:id/teachers', admin(setClassTeacher)],
+  ['PUT', '/teachers/:id/stages', admin(setTeacherStages)],
+  ['GET', '/homeroom/classes', homeroomClasses],
+  ['POST', '/classes/:id/students', saveClassStudent],
+  ['PUT', '/classes/:id/students/:student', saveClassStudent],
+  ['DELETE', '/classes/:id/students/:student', removeClassStudent],
   ['POST', '/students', admin(createStudent)],
   ['POST', '/students/import', admin((db, { body }) => importStudents(db, body))],
   ['PUT', '/students/:id', admin(updateStudent)],

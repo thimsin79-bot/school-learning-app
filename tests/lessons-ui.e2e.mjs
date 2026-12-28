@@ -109,6 +109,7 @@ try {
   await db.query(`insert into classes (academic_year_id, level_id, track_id, name)
     select y.id, l.id, t.id, 'PGL ' || l.code from academic_years y, levels l, tracks t
     where y.is_current and l.code in ('K1', 'G1') and t.code = 'COMMON'`);
+  await db.query(`insert into teacher_stages (teacher_id, stage_id) select $1, id from stages where code = 'PRIMARY'`, [id.teacher]);
   await db.query(`insert into class_teachers (class_id, subject_id, teacher_id)
     select c.id, s.id, $1 from classes c, subjects s where c.name = 'PGL G1' and s.code = 'MATH'`, [id.teacher]);
   await db.query(`insert into students (student_code, full_name_km, full_name_en, auth_user_id)

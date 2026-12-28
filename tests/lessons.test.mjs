@@ -42,8 +42,11 @@ before(async () => {
       ('${ADMIN}', '1', 'Admin', 'admin'), ('${MATH_T}', '2', 'Math', 'teacher'), ('${OTHER_T}', '3', 'Other', 'teacher'),
       ('${PARENT}', '4', 'Parent', 'parent'), ('${KID}', '5', 'Kid', 'student'), ('${OTHER_KID}', '6', 'Old', 'student'),
       ('${HOMEROOM}', '7', 'Homeroom', 'teacher');
+    insert into teacher_stages (teacher_id, stage_id) select u.id, s.id from neon_auth."user" u, stages s where u.role = 'teacher';
     insert into academic_years (id, name, start_date, end_date, is_current) values
       ('${row(8)}', 'now', '2030-01-01', '2030-12-31', true), ('${row(9)}', 'before', '2029-01-01', '2029-12-31', false);
+    insert into level_subjects (academic_year_id, level_id, track_id, subject_id, hours_per_week)
+      select '${row(8)}', level_id, track_id, subject_id, hours_per_week from level_subjects where academic_year_id is null;
     insert into classes (id, academic_year_id, level_id, track_id, name, homeroom_teacher_id) values
       ('${row(4)}', '${row(8)}', '${ids.g1}', '${ids.common}', '1A', '${HOMEROOM}'),
       ('${row(5)}', '${row(8)}', '${ids.k1}', '${ids.common}', 'K1A', null),
@@ -88,7 +91,9 @@ test('places: a teacher gets only the subjects they teach this year; admin gets 
   const science = await names(OTHER_T); // G7 Science and its child subjects, not last year's G1
   assert.ok(science.includes('G7 Science') && science.includes('G7 Physics') && science.length === 5, science.join());
   assert.ok((await names(ADMIN)).length > 150);
-  assert.deepEqual([await names(PARENT), await names(KID), await names(HOMEROOM)], [[], [], []]);
+  assert.deepEqual([await names(PARENT), await names(KID)], [[], []]);
+  const home = await names(HOMEROOM); // every subject of the level of the class
+  assert.ok(home.length === 8 && home.every((n) => n.startsWith('G1 ')), home.join());
 });
 
 test('units and lessons: only the subject teacher or an admin may write', async () => {
@@ -98,9 +103,11 @@ test('units and lessons: only the subject teacher or an admin may write', async 
   await refuses(newUnit(MATH_T, { number: 0 }), 'bad_number');
   await refuses(newUnit(MATH_T, { subject_id: ids.khm }), 'forbidden');
   await newUnit(OTHER_T, { level_id: ids.g7, subject_id: ids.phy });
-  for (const who of [OTHER_T, HOMEROOM, PARENT, KID]) await refuses(newUnit(who, { number: 5 }), 'forbidden');
+  for (const who of [OTHER_T, PARENT, KID]) await refuses(newUnit(who, { number: 5 }), 'forbidden');
+  await newUnit(HOMEROOM, { subject_id: ids.khm });
+  await refuses(newUnit(HOMEROOM, { level_id: ids.k1, subject_id: ids.khm }), 'forbidden');
   lesson = (await call(MATH_T, 'POST', '/lessons', { ...LESSON, unit_id: unit })).id;
-  for (const who of [OTHER_T, HOMEROOM, PARENT, KID]) {
+  for (const who of [OTHER_T, PARENT, KID]) {
     await refuses(call(who, 'POST', '/lessons', { ...LESSON, unit_id: unit }), 'forbidden');
     await refuses(call(who, 'PUT', `/lessons/${lesson}`, { ...LESSON, unit_id: unit, status: 'published' }), 'not_found', 'forbidden');
     await refuses(call(who, 'DELETE', `/lessons/${lesson}`), 'not_found');
@@ -117,7 +124,7 @@ test('a draft is hidden from students, parents and other teachers', async () => 
     await refuses(call(who, 'PUT', `/learners/${student}/lessons/${lesson}`, { status: 'started' }), 'forbidden');
   }
   // Also with plain SQL, without the API's own filter.
-  for (const who of [KID, PARENT, HOMEROOM, OTHER_T]) {
+  for (const who of [KID, PARENT, OTHER_T]) {
     await db.exec('begin; set local role app_api;');
     await db.query(`select set_config('app.user_id', $1, true)`, [who]);
     const { rows } = await db.query('select id from lessons');

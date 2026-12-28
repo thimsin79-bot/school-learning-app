@@ -4,10 +4,12 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev-server.mjs",
-    "test": "node --test tests/data.test.mjs tests/admin.test.mjs tests/lessons.test.mjs tests/scores.test.mjs tests/averages.test.mjs tests/results.test.mjs"
+    "vendor": "node scripts/build-vendor.mjs",
+    "test": "node --test tests/data.test.mjs tests/admin.test.mjs tests/lessons.test.mjs tests/scores.test.mjs tests/averages.test.mjs tests/results.test.mjs tests/rights.test.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.3.0",
+    "esbuild": "0.28.2",
     "puppeteer-core": "^26.3.0"
   },
   "dependencies": {
