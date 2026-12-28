@@ -1,5 +1,6 @@
 // Subjects and study hours per week, for one level in the chosen year.
 import { api, apiGet } from '../api.js';
+import { printLoads } from '../teacher/print.js';
 import { app, button, byId, canLeave, el, form, levelTracks, nameOf, num, pick, register, remove, save, select, t, whole } from './ui.js';
 
 export const needsYear = true;
@@ -32,6 +33,7 @@ export function render(left, panel) {
       select({ 'aria-label': t('level'), id: 'place', class: 'level', onchange: (e) => pickPlace(e.target.value) }, places.map((p) => [p.value, p.label]), place),
       button('add_to_level', () => pick(() => { mode = { type: 'add' }; })),
       button('new_subject', () => pick(() => { mode = { type: 'new' }; })),
+      hours.length > 0 && button('print_loads', printAll),
     ],
     items: rows.map((h) => {
       const subject = byId(app.setup.subjects, h.subject_id);
@@ -105,6 +107,17 @@ export function render(left, panel) {
       }),
     }));
   }
+}
+
+// Every level of the year with its own subjects. The API sends them by load.
+function printAll() {
+  const places = levelTracks().map((p) => ({
+    stage: byId(app.setup.stages, p.level.stage_id),
+    label: p.label,
+    rows: hours.filter((h) => h.level_id === p.level.id && h.track_id === p.track.id && h.hours_per_week > 0)
+      .map((h) => ({ name: nameOf(byId(app.setup.subjects, h.subject_id)), hours: h.hours_per_week })),
+  })).filter((p) => p.rows.length);
+  return printLoads(byId(app.setup.years, app.yearId).name, places);
 }
 
 function pickPlace(value) {

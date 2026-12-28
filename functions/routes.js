@@ -4,6 +4,7 @@ import { ATTENDANCE_ROUTES } from './attendance.js';
 import { many, one } from './db.js';
 import { ApiError } from './errors.js';
 import { LESSON_ROUTES } from './lessons.js';
+import { REPORT_ROUTES } from './reports.js';
 import { RESULT_ROUTES } from './results.js';
 import { SCORE_ROUTES } from './scores.js';
 import { importStudents } from './student-import.js';
@@ -180,7 +181,8 @@ const yearHours = (db, { params }) => many(db,
   `select ls.level_id, ls.track_id, ls.subject_id, ls.hours_per_week, ls.is_school_extra,
           ls.max_score::float8 as max_score
    from public.level_subjects ls join public.subjects s on s.id = ls.subject_id
-   where ls.academic_year_id = $1 order by s.code`, [params.id]);
+   where ls.academic_year_id = $1
+   order by ls.hours_per_week desc, public.subject_order(s.code), s.code`, [params.id]);
 
 // hours null removes the subject from that level for that year.
 // max_score is optional: without it a new subject gets 10 and an old one keeps its own.
@@ -409,6 +411,7 @@ const ROUTES = [
   ...SCORE_ROUTES,
   ...RESULT_ROUTES,
   ...ATTENDANCE_ROUTES,
+  ...REPORT_ROUTES,
 ];
 
 // Returns { handler, params } or null. ":month" matches 1 to 12, ":date" a real day, other names only a uuid.

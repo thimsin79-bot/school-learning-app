@@ -1,0 +1,64 @@
+/* Paper: report cards and score lists. Only seen when printing or saving as PDF. */
+#print { display: none; }
+@page { size: A4 portrait; margin: 12mm; }
+@page list { size: A4 landscape; margin: 10mm; }
+@media print {
+  body:has(#print) { min-height: 0; } /* or a short page is followed by an empty one */
+  body:has(#print) > :not(#print) { display: none !important; }
+  #print { display: block; color: #000; font-size: 10.5pt; line-height: 1.6; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  #print .paper { break-after: page; }
+  #print .paper:last-child { break-after: auto; }
+  #print .list { page: list; }
+  #print :is(p, dl, dd, h1, h2) { margin: 0; }
+  #print h1 { font-size: 14pt; text-align: center; color: #b3261e; }
+  #print h2 { margin-top: 3mm; font-size: 11pt; color: #17408b; }
+  #print .center { text-align: center; font-weight: 600; }
+  #print .small { margin-top: 1mm; font-size: 9pt; }
+  #print .draft { justify-self: end; width: fit-content; margin-inline: auto; padding: 0 4mm; border: 1px solid #b3261e; color: #b3261e; font-weight: 700; }
+  #print .low { color: #b3261e; }
+  #print .none { color: #555; }
+
+  #print table { width: 100%; margin-top: 2mm; border-collapse: collapse; }
+  #print thead { display: table-header-group; }
+  #print tfoot { display: table-row-group; } /* once, not on every page */
+  #print tr { break-inside: avoid; }
+  #print :is(th, td) { padding: 0.8mm 1.5mm; border: 1px solid #333; text-align: center; font-variant-numeric: tabular-nums; }
+  #print thead th { background: #edf3fb; font-weight: 600; }
+  #print .name { text-align: left; }
+
+  /* Score list: the headings stand up, as on the school's own list */
+  #print .list { font-size: 9.5pt; }
+  #print .list header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+  #print .list .box { justify-self: start; padding: 0 4mm; border: 1px solid #b3261e; color: #b3261e; font-weight: 700; }
+  #print .list .draft { margin-inline: 0; }
+  #print .list .side { height: 36mm; padding: 1mm 0; vertical-align: bottom; }
+  #print .list .side span { display: inline-block; max-height: 34mm; writing-mode: vertical-rl; transform: rotate(180deg); line-height: 1.5; text-align: left; }
+  #print .list td.name { min-width: 38mm; }
+  #print .list .other { min-width: 14mm; }
+  #print .list .end { font-weight: 600; }
+  #print .list .load th { padding: 0.3mm; background: #fff; font-weight: 400; }
+  #print .word { font-size: 8pt; }
+
+  /* Report card: small enough for 14 subjects and the signatures on one page */
+  #print .card { font-size: 9.5pt; line-height: 1.45; }
+  #print .card :is(th, td) { padding: 0.3mm 1.5mm; }
+  #print .card h2 { margin-top: 2mm; font-size: 10pt; line-height: 1.8; }
+  #print .card h1 { line-height: 1.8; }
+  #print .card .draft { margin-block: 1mm; }
+  #print .card .three { grid-template-columns: repeat(3, 1fr); gap: 0.5mm 6mm; }
+  #print .card td[rowspan] { vertical-align: middle; }
+
+  /* The load of each level */
+  #print .loads { font-size: 9pt; line-height: 1.45; }
+  #print .levels { display: grid; grid-template-columns: repeat(3, 1fr); align-items: start; gap: 5mm; margin-top: 4mm; }
+  #print .levels table { margin: 0; break-inside: avoid; }
+  #print .levels caption { padding: 1mm; border: 1px solid #333; border-bottom: 0; background: #17408b; color: #fff; font-weight: 700; }
+  #print .levels :is(th, td) { padding: 0.5mm 1mm; }
+
+  #print dl { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5mm 8mm; }
+  #print dl div { display: flex; justify-content: space-between; gap: 4mm; border-bottom: 1px dotted #888; }
+  #print dd { font-weight: 600; text-align: right; }
+  #print .dots { display: flex; gap: 3mm; margin-top: 2mm; }
+  #print .dots i { flex: 1; border-bottom: 1px dotted #333; min-height: 6mm; }
+  #print .signs { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 6mm; min-height: 26mm; text-align: center; font-weight: 600; break-inside: avoid; }
+}

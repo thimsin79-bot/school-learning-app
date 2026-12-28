@@ -1,7 +1,8 @@
 // Results of a class: averages, ranks and grades of a month, a semester or the year.
 // The database calculates; this page shows the answer. Admins lock and publish here.
 import { api, apiGet } from '../api.js';
-import { app, byId, el, nameOf, num, save, select, t } from '../admin/ui.js';
+import { app, byId, el, errorKey, nameOf, num, save, select, t } from '../admin/ui.js';
+import { print } from './print.js';
 import { otherYear } from './scores.js';
 
 export const wide = true;
@@ -62,7 +63,8 @@ function statusBar(klass, period, status) {
   ];
 }
 
-// The columns of the chosen period: [heading, cell of a student].
+// The columns of the chosen period, each [heading, cell of a student]: first the parts
+// of the average, then the average, rank and grade.
 function columns(klass, period) {
   const index = new Map(data.lines.map((l) => [`${l.student_id}|${keyOf(l.kind, l.term_id, l.month)}`, l]));
   const line = (student, kind, term, month) => index.get(`${student.id}|${keyOf(kind, term, month)}`);
@@ -87,13 +89,32 @@ function columns(klass, period) {
   } else if (period.kind === 'year') {
     parts = klass.terms.filter((x) => has('semester', x.id)).map((x) => [t(`semester_${x.semester}`), average('semester', x.id)]);
   }
-  return [
-    ...parts,
+  const ends = [
     [t(`${period.kind}_average`), average(period.kind, period.term_id, period.month, period.kind === 'month')],
     [t('rank'), own((l) => l.rank && el('strong', {}, num(l.rank)))],
     [t('grade'), own((l) => l.grade)],
     period.kind === 'year' && [t('result'), own((l) => l.pass !== null && t(l.pass ? 'pass' : 'fail'))],
   ].filter(Boolean);
+  return { parts: parts.filter(Boolean), ends };
+}
+
+// For the admin and the homeroom teacher: PDF through the print window of the browser.
+function printBar(list) {
+  const chosen = select({ id: 'print-student' }, [['', t('all_students')], ...list.students.map((s) => [s.id, `${s.student_code} ${nameOf(s)}`])]);
+  const make = (label, kind) => el('button', { type: 'button', class: 'plain', id: `print-${kind}`, onclick: async (event) => {
+    const node = event.currentTarget;
+    node.disabled = true;
+    try {
+      await print(kind, list, list.students.filter((s) => !chosen.value || s.id === chosen.value));
+      node.disabled = false;
+    } catch (err) {
+      app.notice = { key: errorKey(err), error: true };
+      app.redraw();
+    }
+  } }, t(label));
+  return el('div', { class: 'print-bar' },
+    el('div', { class: 'field' }, el('label', { for: 'print-student' }, t('student')), chosen),
+    make('print_cards', 'cards'), make('print_list', 'list'));
 }
 
 export function render(left, panel) {
@@ -122,7 +143,8 @@ export function render(left, panel) {
     return;
   }
   panel.hidden = false;
-  const heads = columns(klass, period);
+  const { parts, ends } = columns(klass, period);
+  const heads = [...parts, ...ends];
   const noMonths = period.kind === 'semester' && !byId(klass.terms, period.term_id).test_months.length;
   panel.append(el('h2', {}, `${klass.name}, ${period.label}`),
     ...statusBar(klass, period, status).filter(Boolean),
@@ -132,5 +154,6 @@ export function render(left, panel) {
       el('thead', {}, el('tr', {}, [t('student'), ...heads.map(([label]) => label)].map((label) => el('th', { scope: 'col' }, label)))),
       el('tbody', {}, shown.map((s) => el('tr', {},
         el('th', { scope: 'row' }, el('strong', {}, nameOf(s)), el('small', {}, s.student_code)),
-        heads.map(([, draw]) => el('td', {}, draw(s)))))))));
+        heads.map(([, draw]) => el('td', {}, draw(s)))))))),
+    ...(data.sees_drafts ? [printBar({ klass, period, status, students: shown, parts, ends })] : []));
 }

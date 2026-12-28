@@ -1,6 +1,7 @@
 /* Admin page. The student list is drawn like a class register: ruled lines,
    a red margin and a roll number. Colours match the login page. */
 @import url('fonts.css');
+@import url('print.css');
 
 :root {
   --uniform: #17408b;
@@ -401,6 +402,11 @@ textarea:focus-visible { outline: 3px solid var(--chalk-yellow); outline-offset:
   .attendance tbody tr { display: block; }
   .attendance .mark { margin: 0.375rem 0; }
 }
+
+/* Printing: which student, and the two buttons */
+.print-bar { display: flex; flex-wrap: wrap; align-items: end; gap: 0.625rem; margin-top: 1rem; }
+.print-bar .field { flex: 0 1 18rem; margin: 0; }
+.print-bar select { width: 100%; }
 
 /* Averages: a wide table that scrolls inside its own box */
 .averages { overflow-x: auto; margin-top: 0.75rem; background: var(--page); border-radius: 6px; }

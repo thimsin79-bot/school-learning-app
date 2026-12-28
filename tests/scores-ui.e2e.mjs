@@ -335,6 +335,47 @@ try {
   check('results: no stray words', !/false|null|undefined/.test(await home.$eval('.desk', (e) => e.innerText)));
   await layout(home, 'results');
 
+  // Paper: the browser makes the PDF, so window.print is only counted here
+  const paper = async (page, button, name, extraRows = 0) => {
+    await page.waitForNetworkIdle({ idleTime: 300 }); // the page may still be drawn again
+    await page.evaluate(() => { window.printed = null; window.print = () => { window.printed = document.title; }; });
+    await page.click(button);
+    const file = await page.waitForFunction(() => window.printed).then((h) => h.jsonValue());
+    const text = await page.$eval('#print', (e) => e.textContent);
+    const tables = await page.$$eval('#print table', (l) => l.map((e) => e.textContent));
+    await page.evaluate((n) => { const body = document.querySelector('#print tbody'); for (let i = 0; i < n; i += 1) body.append(body.lastChild.cloneNode(true)); }, extraRows);
+    const pdf = Buffer.from(await page.pdf({ preferCSSPageSize: true, printBackground: true, path: SHOTS ? join(SHOTS, `${name}.pdf`) : undefined })).toString('latin1');
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+    const gone = await page.evaluate(() => document.querySelector('#print') === null && ['គ្រូ', 'អ្នកគ្រប់គ្រង'].includes(document.title));
+    return { file, text, tables, pages: pdf.match(/\/Type\s*\/Page\b/g).length, wide: /MediaBox\s*\[\s*0 0 84\d/.test(pdf), gone };
+  };
+  await openResults(home, 'តុលា, ឆមាសទី១');
+  const monthList = await paper(home, '#print-list', 'list-month');
+  check('print: the list of a month, landscape, one page', monthList.wide && monthList.pages === 1 && monthList.gone && monthList.text.includes('បន្ទុក (ម៉ោង/សប្ដាហ៍)៧៧៧៦៦២២១១១៤០')
+    && ['គណិតវិទ្យា (២០)', 'ពិន្ទុសរុប', 'PGS-10', 'PGS home', 'អវត្តមាន', 'ព្រាង'].every((w) => monthList.text.includes(w)) && !/false|null|undefined|NaN/.test(monthList.text), monthList);
+  await openResults(home, 'ឆមាសទី១');
+  const semesterList = await paper(home, '#print-list', 'list-semester');
+  check('print: the list of a semester', semesterList.wide && semesterList.pages === 1 && semesterList.text.includes('៨.០០'), semesterList);
+  const cards = await paper(home, '#print-cards', 'cards');
+  check('print: one page for each student', cards.pages === 10 && !cards.wide && !/false|null|undefined|NaN/.test(cards.text), { ...cards, text: cards.text.slice(0, 600) });
+  await home.waitForNetworkIdle({ idleTime: 300 });
+  await choose(home, '#print-student', 'PGS-01');
+  const card = await paper(home, '#print-cards', 'card');
+  check('print: the card of one student', card.pages === 1 && card.file.endsWith('PGS-01') && card.text.includes('៨.០០') && card.text.includes('២ / ១០') && !card.text.includes('PGS-02'), card);
+  check('print: a card with 14 subjects is still one page', (await paper(home, '#print-cards', 'card-14', 4)).pages === 1);
+  check('print: a list of 45 students, headings on every page', (await paper(home, '#print-list', 'list-45', 35)).pages <= 3);
+  await openResults(home, 'ពេញមួយឆ្នាំ');
+  const yearCards = await paper(home, '#print-cards', 'cards-year');
+  check('print: the year', yearCards.pages === 10 && !/false|null|undefined|NaN/.test(yearCards.text), { ...yearCards, text: yearCards.text.slice(0, 600) });
+  await openResults(home, 'ឆមាសទី១');
+
+  await go(admin, 'subjects');
+  await admin.evaluate(() => { [...document.querySelectorAll('#list button')].find((b) => b.textContent === 'តារាងបន្ទុក PDF').id = 'loads'; });
+  const loadTable = await paper(admin, '#loads', 'loads');
+  const tables = loadTable.tables.map((x) => x.replace(/\s+/g, ' '));
+  check('print: the load of 18 levels, a page for each stage', loadTable.pages === 4 && loadTable.gone && tables.length === 18
+    && tables.filter((x) => x.endsWith('សរុប៣០')).length === 9 && tables.filter((x) => x.endsWith('សរុប៤០')).length === 9, { ...loadTable, text: '' });
+
   // The admin locks and publishes; nobody else sees it before
   const [kid, parent] = await Promise.all(['student', 'parent'].map((role) => login(`pgs-${role}`, PASSWORD)));
   const learnerHome = (page) => page.waitForFunction(() => document.querySelector('.learn h2'));
@@ -362,6 +403,7 @@ try {
   await math.reload();
   await ready(math);
   await openResults(math, 'ឆមាសទី១');
+  check('print: not for a subject teacher', await math.$('.print-bar') === null);
   check('results: a subject teacher sees the published list, without its parts', await cells(math, 1) === '៩.០០,១,A', await cells(math, 1));
 
   // Locked scores
