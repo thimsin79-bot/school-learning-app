@@ -1,4 +1,5 @@
 {
+  "outputDirectory": ".",
   "cleanUrls": false,
   "redirects": [
     { "source": "/", "destination": "/public/index.html", "permanent": false }

@@ -1,0 +1,12 @@
+node_modules
+supabase
+tests
+docs
+*.md
+package.json
+package-lock.json
+.env*
+.neon
+.vercel
+.gitignore
+.vercelignore
