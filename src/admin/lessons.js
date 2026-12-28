@@ -1,6 +1,6 @@
 // Lesson editor, for admins and for teachers (their own subjects only).
 import { api, apiGet } from '../api.js';
-import { app, button, byId, el, errorKey, form, levelTrackName, nameOf, num, pick, register, remove, save, select, t } from './ui.js';
+import { app, button, byId, canLeave, el, errorKey, form, levelTrackName, nameOf, num, people, pick, register, remove, save, select, t, whole } from './ui.js';
 
 const MB = 1024 * 1024;
 const FILES = {
@@ -13,40 +13,59 @@ let units = [];
 let lesson = null; // the full lesson being edited
 let mode = { type: 'lesson' }; // lesson or unit, with an id when editing
 let fileNotice = null; // { kind, key, error }
+let loads = 0; // ignores answers for a choice the user has moved on from
 
 const placeKey = (p) => `${p.level_id}|${p.track_id}`;
 
 export async function load() {
-  places = await apiGet('/places');
+  loads += 1;
+  const mine = loads;
+  const wanted = mode;
+  const allPlaces = await apiGet('/places');
+  if (mine !== loads) return;
+  places = allPlaces;
   place = places.find((p) => place && placeKey(p) === placeKey(place) && p.subject_id === place.subject_id) ?? places[0] ?? null;
-  units = place ? await apiGet(`/places/${place.level_id}/${place.track_id}/${place.subject_id}/units`) : [];
-  lesson = null;
-  if (mode.type === 'lesson' && mode.id) {
-    if (units.some((u) => byId(u.lessons, mode.id))) lesson = await apiGet(`/lessons/${mode.id}`);
-    else mode = { type: 'lesson' };
-  }
+  const newUnits = place ? await apiGet(`/places/${place.level_id}/${place.track_id}/${place.subject_id}/units`) : [];
+  const wantsLesson = wanted.type === 'lesson' && wanted.id;
+  const found = wantsLesson && newUnits.some((u) => byId(u.lessons, wanted.id));
+  const newLesson = found ? await apiGet(`/lessons/${wanted.id}`) : null;
+  if (mine !== loads) return;
+  units = newUnits;
+  if (mode !== wanted) return; // another form was opened meanwhile
+  lesson = newLesson;
+  if (wantsLesson && !found) mode = { type: 'lesson' };
 }
 
-async function open(next) {
+// Units and empty forms need nothing from the server, so they open at once.
+const openNow = (next) => pick(() => {
+  mode = next;
+  lesson = null;
+  fileNotice = null;
+});
+async function openLesson(id) {
+  if (!canLeave()) return;
+  const next = { type: 'lesson', id };
   app.notice = null;
   fileNotice = null;
   mode = next;
   await app.refresh();
-  pick(() => {});
+  if (mode === next) pick(() => {});
 }
+const nextOrder = (unitId) => Math.max(0, ...byId(units, unitId).lessons.map((l) => l.sort_order)) + 1;
 
 function placeTools() {
   const levels = [...new Map(places.map((p) => [placeKey(p), p])).values()];
   const levelName = (p) => levelTrackName({ name_km: p.level_km, name_en: p.level_en }, { code: p.track_code, name_km: p.track_km, name_en: p.track_en });
   const here = places.filter((p) => placeKey(p) === placeKey(place));
   const change = (next) => {
+    if (!canLeave()) { app.redraw(); return; }
     place = next;
     mode = { type: 'lesson' };
     app.notice = null;
     app.refresh();
   };
   return [
-    select({ id: 'lesson-level', 'aria-label': t('level'), onchange: (e) => {
+    select({ id: 'lesson-level', class: 'level', 'aria-label': t('level'), onchange: (e) => {
       const there = places.filter((p) => placeKey(p) === e.target.value);
       change(there.find((p) => p.subject_id === place.subject_id) ?? there[0]);
     } }, levels.map((p) => [placeKey(p), levelName(p)]), placeKey(place)),
@@ -68,14 +87,15 @@ export function render(left, panel) {
     title: t('lessons'),
     total: num(all.length),
     empty: t('no_units'),
-    tools: [...placeTools(), button('add_lesson', () => open({ type: 'lesson' })), button('add_unit', () => open({ type: 'unit' }))],
+    tools: [...placeTools(), button('add_lesson', () => openNow({ type: 'lesson' })), button('add_unit', () => openNow({ type: 'unit' }))],
     items: units.flatMap((u) => [
-      { head: true, title: `${t('unit_no')}${num(u.number)} ${titleOf(u)}`, selected: mode.id === u.id, onPick: () => open({ type: 'unit', id: u.id }) },
+      { head: true, title: `${t('unit_no')}${num(u.number)} ${titleOf(u)}`, selected: mode.id === u.id, onPick: () => openNow({ type: 'unit', id: u.id }) },
       ...u.lessons.map((l) => ({
+        number: l.sort_order,
         title: titleOf(l),
-        note: [l.is_sample && t('sample'), l.completed > 0 && `${t('finished_by')} ${num(l.completed)} ${t('people')}`].filter(Boolean).join(', '),
+        note: [l.is_sample && t('sample'), l.completed > 0 && `${t('finished_by')} ${people(l.completed)}`].filter(Boolean).join(', '),
         selected: mode.id === l.id,
-        onPick: () => open({ type: 'lesson', id: l.id }),
+        onPick: () => openLesson(l.id),
         control: el('span', { class: `tag ${l.status === 'published' ? 'new' : ''}` }, t(l.status)),
       })),
     ]),
@@ -87,11 +107,13 @@ export function render(left, panel) {
 function unitForm(panel) {
   const unit = byId(units, mode.id);
   panel.append(form({
+    key: `unit:${unit?.id ?? 'new'}`,
     title: t(unit ? 'edit_unit' : 'add_unit'),
+    serverErrors: { duplicate: ['number', 'err_unit_exists'] },
     fields: [
-      { name: 'number', label: t('unit_number'), type: 'number', attrs: { min: 1, max: 99 }, value: String(unit?.number ?? Math.max(0, ...units.map((u) => u.number)) + 1) },
-      { name: 'title_km', label: t('title_km'), value: unit?.title_km },
-      { name: 'title_en', label: t('title_en'), value: unit?.title_en },
+      { name: 'number', label: t('unit_number'), type: 'number', required: true, check: whole(1, 99, 'err_bad_unit_number'), attrs: { min: 1, max: 99 }, value: String(unit?.number ?? Math.max(0, ...units.map((u) => u.number)) + 1) },
+      { name: 'title_km', label: t('title_km'), required: true, value: unit?.title_km },
+      { name: 'title_en', label: t('title_en'), required: true, value: unit?.title_en },
     ],
     onSubmit: (v) => save(async () => {
       const body = { ...v, number: Number(v.number), level_id: place.level_id, track_id: place.track_id, subject_id: place.subject_id };
@@ -107,19 +129,32 @@ function unitForm(panel) {
   }
 }
 
+// The API checks the video number too; this only finds links to other sites.
+function videoError(value) {
+  try {
+    const host = new URL(value).hostname.replace(/^(www|m)\./, '');
+    return ['youtu.be', 'youtube.com', 'youtube-nocookie.com'].includes(host) ? null : 'err_bad_video';
+  } catch {
+    return 'err_bad_video';
+  }
+}
+
 function lessonForm(panel) {
   const unitId = lesson?.unit_id ?? units.at(-1).id;
-  const order = lesson?.sort_order ?? Math.max(0, ...byId(units, unitId).lessons.map((l) => l.sort_order)) + 1;
+  const order = lesson?.sort_order ?? nextOrder(unitId);
   panel.append(form({
+    key: `lesson:${lesson?.id ?? 'new'}`,
     title: t(lesson ? 'edit_lesson' : 'add_lesson'),
+    serverErrors: { bad_video: ['video_url'] },
     fields: [
-      { name: 'unit_id', label: t('unit'), type: 'select', options: units.map((u) => [u.id, `${num(u.number)}. ${titleOf(u)}`]), value: unitId },
-      { name: 'sort_order', label: t('lesson_order'), type: 'number', attrs: { min: 1, max: 999 }, value: String(order) },
-      { name: 'title_km', label: t('title_km'), value: lesson?.title_km },
-      { name: 'title_en', label: t('title_en'), value: lesson?.title_en },
+      { name: 'unit_id', label: t('unit'), type: 'select', options: units.map((u) => [u.id, `${num(u.number)}. ${titleOf(u)}`]), value: unitId,
+        attrs: { onchange: (e) => { if (!lesson) e.target.form.elements.sort_order.value = String(nextOrder(e.target.value)); } } },
+      { name: 'sort_order', label: t('lesson_order'), type: 'number', required: true, check: whole(1, 999, 'err_bad_order'), attrs: { min: 1, max: 999 }, value: String(order) },
+      { name: 'title_km', label: t('title_km'), required: true, value: lesson?.title_km },
+      { name: 'title_en', label: t('title_en'), required: true, value: lesson?.title_en },
       { name: 'body_km', label: t('body_km'), type: 'textarea', value: lesson?.body_km, hint: t('body_hint'), attrs: { lang: 'km' } },
       { name: 'body_en', label: t('body_en'), type: 'textarea', value: lesson?.body_en, attrs: { lang: 'en' } },
-      { name: 'video_url', label: t('video_url'), type: 'url', value: lesson?.video_url },
+      { name: 'video_url', label: t('video_url'), type: 'url', check: videoError, value: lesson?.video_url },
       { name: 'published', label: t('publish'), type: 'checkbox', value: lesson?.status === 'published' },
     ],
     onSubmit: (v) => save(async () => {

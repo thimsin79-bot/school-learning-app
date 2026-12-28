@@ -78,7 +78,7 @@ const result = () => page.waitForFunction(() => {
   const r = document.querySelector('#panel .result');
   return r?.textContent && !r.textContent.includes('កំពុង') ? { text: r.textContent, error: r.classList.contains('error') } : null;
 }).then((h) => h.jsonValue());
-const submit = async () => { await page.click('#panel form .main'); return result(); };
+const submit = async () => { await page.click('#panel .main'); return result(); };
 const rows = () => page.$$eval('#list li', (l) => l.filter((x) => !x.hidden).map((x) => x.innerText.replace(/\s+/g, ' ')));
 const shot = async (name) => {
   if (!SHOTS) return;

@@ -11,6 +11,7 @@ export const app = {
 
 export const t = (key) => app.dict[key] ?? key;
 export const nameOf = (row) => (app.lang === 'en' && (row.name_en || row.full_name_en)) || row.name_km || row.full_name_km || row.name;
+export const people = (n) => `${num(n)} ${t(Number(n) === 1 ? 'person' : 'people')}`; // 1 student, 2 students
 export const num = (value) => (app.lang === 'km' ? String(value).replace(/\d/g, (d) => '០១២៣៤៥៦៧៨៩'[d]) : String(value));
 export const day = (iso) => num(iso.split('-').reverse().join('/'));
 export const byId = (list, id) => list.find((item) => item.id === id);
@@ -57,13 +58,65 @@ export function errorKey(err) {
   return ERROR_KEYS.has(err.code) ? `err_${err.code}` : 'err_server';
 }
 
+// --- Unsaved changes ------------------------------------------------------------
+// The open form is watched. Leaving it asks first; drawing the same form again
+// (language, a filter, an uploaded file) puts back what was typed.
+let open = null; // { node, key, start, isDirty }
+let kept = null; // { key, values, errors } of a form that is being drawn again
+let sending = null; // the form whose answer we are waiting for
+
+function read(node) {
+  const values = {};
+  for (const input of node.elements) {
+    if (!input.name || input.dataset.ignore !== undefined) continue;
+    if (input.type === 'radio') values[input.name] = input.checked ? input.value : values[input.name] ?? '';
+    else values[input.name] = input.type === 'checkbox' ? input.checked : input.value;
+  }
+  return values;
+}
+function changes({ node, start }) {
+  return Object.fromEntries(Object.entries(read(node)).filter(([name, value]) => value !== start[name]));
+}
+export function isDirty() {
+  if (!open) return Boolean(kept);
+  return open.isDirty ? open.isDirty() : Object.keys(changes(open)).length > 0;
+}
+// True if the form may be thrown away: nothing was changed, or the user agrees.
+export function canLeave() {
+  // eslint-disable-next-line no-alert
+  if (isDirty() && !window.confirm(t('unsaved_leave'))) return false;
+  open = null;
+  kept = null;
+  return true;
+}
+// The frame calls these around every drawing.
+export function beforeDraw() {
+  if (!open) return;
+  const values = open.isDirty ? {} : changes(open);
+  kept = Object.keys(values).length ? { key: open.key, values, errors: open.node.fieldErrors } : null;
+  open = null;
+}
+export function afterDraw() {
+  if (!open) return;
+  if (kept?.key === open.key) {
+    for (const [name, value] of Object.entries(kept.values)) {
+      const input = open.node.elements[name];
+      if (typeof value === 'boolean') input.checked = value;
+      else if (input) input.value = value;
+    }
+    showErrors(open.node, kept.errors);
+  }
+  kept = null;
+}
+
 // Runs a change, then loads and draws again with a message. Returns true if it worked.
 export async function save(action, key = 'saved') {
   try {
     const detail = await action();
     app.notice = { key, detail: typeof detail === 'string' ? detail : '' };
+    if (sending && open?.node === sending) open.start = read(sending); // saved, so not dirty
   } catch (err) {
-    app.notice = { key: errorKey(err), error: true };
+    app.notice = { key: errorKey(err), error: true, code: err.code };
     app.showNotice?.();
     return false;
   }
@@ -78,11 +131,15 @@ export async function remove(question, action) {
 }
 
 // The left side: a class register with a title, a total, tools and rows.
-// items: { id, title, note, code, onPick, selected, control }
+// items: { id, title, note, code, onPick, selected, control, number }
+// number replaces the running row number.
 export function register({ title, total, tools = [], items, empty, search }) {
   const rows = items.map((item) => {
     const words = [el('strong', {}, item.title), item.note && el('small', {}, item.note)];
-    return el('li', { class: [item.selected && 'selected', item.head && 'head'].filter(Boolean).join(' ') || null },
+    return el('li', {
+      class: [item.selected && 'selected', item.head && 'head', item.number && 'numbered'].filter(Boolean).join(' ') || null,
+      style: item.number ? `--line: ${item.number}` : null,
+    },
       item.onPick
         ? el('button', { type: 'button', class: 'pick', onclick: item.onPick, 'aria-pressed': String(Boolean(item.selected)) }, words)
         : el('div', { class: 'pick' }, words),
@@ -124,38 +181,122 @@ function control(field, id) {
 
 function fieldRow(field) {
   const id = `f-${field.name}`;
+  const props = (kind) => ({ class: `field ${kind}`, 'data-field': field.name });
   if (field.type === 'group') return el('fieldset', { class: 'field pair' }, el('legend', {}, field.label), field.fields.map(fieldRow));
   if (field.type === 'radios') {
-    return el('fieldset', { class: 'field roles' }, el('legend', {}, field.label), field.options.map(([value, label]) => el('label', {},
+    return el('fieldset', props('roles'), el('legend', {}, field.label), field.options.map(([value, label]) => el('label', {},
       el('input', { type: 'radio', name: field.name, value, checked: field.value === value }), el('span', {}, label))));
   }
   if (field.type === 'checkbox') {
-    return el('label', { class: 'check' }, el('input', { type: 'checkbox', name: field.name, checked: field.value, onchange: field.onchange }), el('span', {}, field.label));
+    return el('label', { class: 'check' }, el('input', { type: 'checkbox', name: field.name, checked: field.value, onchange: field.onchange, 'data-ignore': field.ignore }), el('span', {}, field.label));
   }
-  return el('div', { class: 'field' }, el('label', { for: id }, field.label), control(field, id),
+  return el('div', props(''), el('label', { for: id }, field.label), control(field, id),
     field.hint && el('p', { class: 'hint', id: `${id}-hint` }, field.hint));
 }
 
+// --- Checking -------------------------------------------------------------------
+
+// For the check of a number field.
+export const whole = (min, max, key) => (value) => (/^\d+$/.test(value) && Number(value) >= min && Number(value) <= max ? null : key);
+
+// Returns { fieldName: text key } for every field that is not right.
+function findErrors(fields, node, values) {
+  const errors = {};
+  for (const field of fields) {
+    const input = node.elements[field.name];
+    const value = values[field.name] ?? '';
+    let key = null;
+    if (input.validity?.badInput) key = field.type === 'date' ? 'err_bad_date' : field.check('');
+    else if (!value) key = field.required ? (['select', 'radios'].includes(field.type) ? 'err_choose' : 'err_required') : null;
+    // Some empty boxes depend on another one, such as the end of a semester.
+    if (!key && (value || field.checkEmpty)) key = field.check?.(value, values, input) ?? null;
+    if (key) errors[field.name] = key;
+  }
+  return errors;
+}
+
+const rowOf = (node, name) => node.querySelector(`[data-field="${name}"]`);
+const inputsOf = (row) => row.querySelectorAll('input, select, textarea');
+function clearError(node, name) {
+  const row = rowOf(node, name);
+  if (!node.fieldErrors?.[name] || !row) return;
+  delete node.fieldErrors[name];
+  row.classList.remove('invalid');
+  row.querySelector('.field-error').remove();
+  for (const input of inputsOf(row)) {
+    input.removeAttribute('aria-invalid');
+    const rest = (input.getAttribute('aria-describedby') ?? '').split(' ').filter((id) => id !== `f-${name}-error`).join(' ');
+    if (rest) input.setAttribute('aria-describedby', rest);
+    else input.removeAttribute('aria-describedby');
+  }
+}
+function showErrors(node, errors, focus = false) {
+  for (const name of Object.keys(node.fieldErrors ?? {})) clearError(node, name);
+  node.fieldErrors = { ...errors };
+  for (const [name, key] of Object.entries(node.fieldErrors)) {
+    const row = rowOf(node, name);
+    const id = `f-${name}-error`;
+    row.classList.add('invalid');
+    row.append(el('p', { class: 'field-error', id }, t(key)));
+    for (const input of inputsOf(row)) {
+      input.setAttribute('aria-invalid', 'true');
+      input.setAttribute('aria-describedby', [input.getAttribute('aria-describedby'), id].filter(Boolean).join(' '));
+    }
+  }
+  if (focus) node.querySelector('[aria-invalid]')?.focus();
+}
+
 // onSubmit gets the plain values. It should call save().
-export function form({ title, fields, submit = 'save', onSubmit, notice = true }) {
-  const send = el('button', { type: 'submit', class: 'main' }, t(submit));
+// key names the form, so its typed text can be kept when it is drawn again.
+// serverErrors: { code: [field, text key] } puts an answer of the API beside a field.
+// A field may have required, and check(value, values, input) that returns a text key.
+export function form({ key, title, fields: rows, submit = 'save', onSubmit, notice = true, serverErrors = {}, errors, isDirty: dirty }) {
+  const fields = rows.filter(Boolean).flatMap((f) => f.fields ?? f);
+  const send = el('button', { type: 'submit', class: 'main', form: 'panel-form' }, t(submit));
   const result = el('p', { class: 'result', role: 'status' });
   const node = el('form', {
+    id: 'panel-form',
     novalidate: true,
+    oninput: (event) => fixed(event),
+    onchange: (event) => fixed(event),
     method: 'post',
     onsubmit: async (event) => {
       event.preventDefault();
       if (send.disabled) return;
       const values = Object.fromEntries([...new FormData(node)].map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v]));
+      const wrong = findErrors(fields, node, values);
+      showErrors(node, wrong, true);
+      if (Object.keys(wrong).length) {
+        app.notice = null;
+        result.className = 'result error';
+        result.textContent = t('err_fields');
+        return;
+      }
       send.disabled = true;
       app.notice = null;
       result.className = 'result';
       result.textContent = t('saving');
       app.showNotice = showNotice;
-      await onSubmit(values, node);
+      sending = node;
+      const ok = await onSubmit(values, node);
+      sending = null;
       send.disabled = false;
+      const [name, text] = (ok === false && serverErrors[app.notice?.code]) || [];
+      if (name) showErrors(node, { [name]: text ?? app.notice.key }, true);
     },
-  }, el('h2', {}, title), fields.filter(Boolean).map(fieldRow), send, result);
+  }, el('h2', {}, title), rows.filter(Boolean).map(fieldRow),
+  // The frame moves this bar to the end of the panel, where it stays in view.
+  el('div', { class: 'actions' }, result, send));
+  function fixed(event) {
+    const name = event.target.closest('[data-field]')?.dataset.field;
+    if (!name || !node.fieldErrors?.[name]) return;
+    clearError(node, name);
+    if (!Object.keys(node.fieldErrors).length) {
+      result.className = 'result';
+      result.textContent = '';
+      app.notice = null;
+    }
+  }
   function showNotice() {
     const { key, error, detail } = app.notice ?? {};
     result.className = error ? 'result error' : 'result';
@@ -165,6 +306,8 @@ export function form({ title, fields, submit = 'save', onSubmit, notice = true }
     app.showNotice = showNotice;
     showNotice();
   }
+  showErrors(node, errors);
+  open = { node, key, start: read(node), isDirty: dirty };
   return node;
 }
 
@@ -176,6 +319,7 @@ export function goToPanel() {
 }
 
 export function pick(change) {
+  if (!canLeave()) return;
   app.notice = null;
   change();
   app.redraw();

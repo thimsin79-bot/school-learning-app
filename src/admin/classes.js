@@ -1,6 +1,6 @@
 // Classes of the chosen year, with a homeroom teacher and one teacher per subject.
 import { api, apiGet } from '../api.js';
-import { app, button, byId, el, errorKey, form, levelTrackName, levelTracks, nameOf, num, pick, register, remove, save, select, t, userOption, usersWithRole } from './ui.js';
+import { app, button, byId, canLeave, el, errorKey, form, levelTrackName, levelTracks, nameOf, people, pick, register, remove, save, select, t, userOption, usersWithRole } from './ui.js';
 import { openImport, showClass } from './students.js';
 
 export const needsYear = true;
@@ -21,13 +21,14 @@ export function render(left, panel) {
   left.append(...register({
     title: t('classes'),
     empty: t('no_classes'),
-    tools: [button('add_class', () => { selected = null; pick(() => {}); })],
+    tools: [button('add_class', () => pick(() => { selected = null; }))],
     items: classes.map((c) => ({
       title: c.name,
       note: [placeOf(c), byId(app.setup.users, c.homeroom_teacher_id)?.name].filter(Boolean).join(', '),
-      code: `${num(c.students)} ${t('people')}`,
+      code: people(c.students),
       selected: c.id === selected,
       onPick: async () => {
+        if (!canLeave()) return;
         app.notice = null;
         lastTeacher = null;
         selected = c.id;
@@ -40,13 +41,15 @@ export function render(left, panel) {
 
   const teachers = [['', t('none')], ...usersWithRole('teacher').map(userOption)];
   const homeroom = { name: 'homeroom_teacher_id', label: t('homeroom'), type: 'select', options: teachers, value: chosen?.homeroom_teacher_id };
-  const name = { name: 'name', label: t('class_name'), value: chosen?.name, hint: t('class_name_hint'), attrs: { maxlength: 40 } };
+  const name = { name: 'name', label: t('class_name'), required: true, value: chosen?.name, hint: t('class_name_hint'), attrs: { maxlength: 40 } };
 
   if (!chosen) {
     panel.append(form({
+      key: 'class:new',
       title: t('add_class'),
+      serverErrors: { duplicate: ['name'] },
       fields: [
-        { name: 'place', label: t('level'), type: 'select', options: [['', t('choose')], ...levelTracks().map((p) => [p.value, p.label])] },
+        { name: 'place', label: t('level'), type: 'select', required: true, options: [['', t('choose')], ...levelTracks().map((p) => [p.value, p.label])] },
         name, homeroom,
       ],
       onSubmit: (v) => save(async () => {
@@ -60,6 +63,8 @@ export function render(left, panel) {
 
   panel.append(
     form({
+      key: `class:${chosen.id}`,
+      serverErrors: { duplicate: ['name'] },
       title: `${chosen.name}, ${placeOf(chosen)}`,
       fields: [name, homeroom],
       onSubmit: (v) => save(() => api('PUT', `/classes/${chosen.id}`, v)),

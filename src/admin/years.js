@@ -21,21 +21,36 @@ export function render(left, panel) {
   }).filter(Boolean));
 
   const term = (n) => year?.terms.find((x) => x.semester === n);
+  // Same rules as the API. Each returns a text key, or null.
+  const yearEnd = (v, all) => (all.start_date && v <= all.start_date ? 'err_date_order' : null);
+  const outside = (v, all) => (all.start_date && all.end_date && (v < all.start_date || v > all.end_date) ? 'err_term_outside_year' : null);
+  const termStart = (n) => (v, all) => {
+    if (!v) return all[`s${n}_end`] ? 'err_required' : null;
+    if (n === 2 && all.s1_end && v <= all.s1_end) return 'err_terms_overlap';
+    return outside(v, all);
+  };
+  const termEnd = (n) => (v, all) => {
+    const start = all[`s${n}_start`];
+    if (!v) return start ? 'err_required' : null;
+    return start && v <= start ? 'err_date_order' : outside(v, all);
+  };
   const semester = (n) => ({
     type: 'group',
     label: t(`semester_${n}`),
     fields: [
-      { name: `s${n}_start`, label: t('start_date'), type: 'date', value: term(n)?.start_date },
-      { name: `s${n}_end`, label: t('end_date'), type: 'date', value: term(n)?.end_date },
+      { name: `s${n}_start`, label: t('start_date'), type: 'date', checkEmpty: true, check: termStart(n), value: term(n)?.start_date },
+      { name: `s${n}_end`, label: t('end_date'), type: 'date', checkEmpty: true, check: termEnd(n), value: term(n)?.end_date },
     ],
   });
   panel.append(form({
+    key: `year:${year?.id ?? 'new'}`,
     title: year ? t('edit_year') : t('add_year'),
+    serverErrors: { duplicate: ['name'] },
     fields: [
-      { name: 'name', label: t('year_name'), value: year?.name, hint: t('year_name_hint'), attrs: { maxlength: 30 } },
+      { name: 'name', label: t('year_name'), required: true, value: year?.name, hint: t('year_name_hint'), attrs: { maxlength: 30 } },
       { type: 'group', label: t('whole_year'), fields: [
-        { name: 'start_date', label: t('start_date'), type: 'date', value: year?.start_date },
-        { name: 'end_date', label: t('end_date'), type: 'date', value: year?.end_date },
+        { name: 'start_date', label: t('start_date'), type: 'date', required: true, value: year?.start_date },
+        { name: 'end_date', label: t('end_date'), type: 'date', required: true, check: yearEnd, value: year?.end_date },
       ] },
       semester(1),
       semester(2),

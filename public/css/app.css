@@ -145,10 +145,10 @@ body:has(#content[hidden]) .account { visibility: hidden; }
 }
 .sheet li::before { content: counter(roll, khmer); padding-right: 0.75rem; text-align: right; color: var(--ink-soft); }
 :lang(en) .sheet li::before { content: counter(roll); }
-/* The preview shows the row number of the file. */
-.preview li { counter-reset: line var(--line); }
-.preview li::before { content: counter(line, khmer); }
-:lang(en) .preview li::before { content: counter(line); }
+/* The preview shows the row number of the file; lessons show their saved order. */
+.preview li, .sheet li.numbered { counter-reset: line var(--line); }
+.preview li::before, .sheet li.numbered::before { content: counter(line, khmer); }
+:lang(en) :is(.preview li, .sheet li.numbered)::before { content: counter(line); }
 .sheet li.selected { background: var(--field); }
 .pick {
   display: grid;
@@ -183,6 +183,7 @@ button.pick:focus-visible { outline-offset: -3px; }
   max-width: 100%;
   text-overflow: ellipsis;
 }
+.tools > select.level { flex: 1 0 auto; } /* as wide as its longest name */
 .plain, .danger {
   min-height: 44px;
   padding: 0.25rem 0.875rem;
@@ -211,14 +212,14 @@ button.pick:focus-visible { outline-offset: -3px; }
 .empty { margin: 0; padding: calc((var(--row) - 1.7em) / 2) 0 0 calc(var(--margin-at) + 0.875rem); }
 
 /* Form panel */
-.create { padding: 1.25rem var(--gutter) 2.5rem; background: var(--field); }
+.create { padding: 1.25rem var(--gutter) 0; background: var(--field); }
 .create form {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
   gap: 1.125rem 2rem;
   align-items: start;
 }
-.create form > :is(h2, .main, .result) { grid-column: 1 / -1; }
+.create form > h2 { grid-column: 1 / -1; }
 .create h3 { margin: 1.5rem 0 0.5rem; font-size: 1.0625rem; }
 .field { min-width: 0; margin: 0; padding: 0; border: 0; }
 div.field > label, legend { display: block; padding: 0; margin-bottom: 0.25rem; font-weight: 600; }
@@ -245,6 +246,14 @@ div.field > label, legend { display: block; padding: 0; margin-bottom: 0.25rem; 
 .teachers small.error { color: var(--error); }
 .teachers .child { padding-left: 1rem; color: var(--ink-soft); }
 .links-list li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.25rem 0; overflow-wrap: anywhere; }
+/* A field that is not right: red box, message under it */
+.invalid > :is(input, select, textarea) { border-bottom-color: var(--error); box-shadow: inset 0 0 0 2px var(--error); }
+.invalid > :is(input, select, textarea):focus-visible { box-shadow: inset 0 0 0 2px var(--error), 0 0 0 2px var(--uniform-deep); }
+.roles.invalid label { box-shadow: inset 0 0 0 2px var(--error); }
+.field-error { margin: 0.375rem 0 0; font-size: 0.9375rem; font-weight: 600; line-height: 1.5; color: var(--error); }
+.roles .field-error { grid-column: 1 / -1; margin: 0; }
+/* Keep a focused field clear of the menu above and the save bar below. */
+.create :is(input, select, textarea) { scroll-margin: 8rem 0 9rem; }
 .field > :is(input, select):focus { border-bottom-color: var(--uniform); }
 .hint { margin: 0.375rem 0 0; font-size: 0.9375rem; line-height: 1.5; color: var(--ink-soft); }
 
@@ -276,7 +285,18 @@ div.field > label, legend { display: block; padding: 0; margin-bottom: 0.25rem; 
 }
 .create .main:hover { background: var(--uniform-deep); }
 .create .main:disabled { opacity: 0.65; cursor: progress; }
-.result { min-height: 3.4em; margin: 0; overflow-wrap: anywhere; }
+/* The save bar stays at the bottom edge while the form scrolls. */
+.actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 1.25rem calc(-1 * var(--gutter)) 0;
+  padding: 0.75rem var(--gutter);
+  border-top: 1px solid var(--rule);
+  background: var(--field);
+}
+.result { margin: 0 0 0.5rem; line-height: 1.5; overflow-wrap: anywhere; }
+.result:empty { margin: 0; }
 .result.error { color: var(--error); }
 
 @media (min-width: 640px) {
@@ -300,15 +320,17 @@ div.field > label, legend { display: block; padding: 0; margin-bottom: 0.25rem; 
     padding: 1.25rem var(--gutter) 3rem;
   }
   .register { padding: 0.75rem 0 0; }
-  .create { padding: 0.75rem 1.5rem 1rem; border-radius: 8px; }
+  .create { padding: 0.75rem 1.5rem 0; border-radius: 8px; }
+  .actions { margin-inline: -1.5rem; padding-inline: 1.5rem; }
   .create form { row-gap: 0.875rem; }
   .field > :is(input, select) { height: 2.875rem; }
   h1 { font-size: 1.1875rem; }
   h2 { font-size: 1.375rem; }
 }
-/* The form stays beside the row that was picked, however long the list is. */
+/* The form stays beside the row that was picked, however long the list is.
+   142px: the bars above it before the page is scrolled, so Save is never cut off. */
 @media (min-width: 960px) {
-  .create { position: sticky; top: 64px; max-height: calc(100vh - 76px); overflow-y: auto; }
+  .create { position: sticky; top: 64px; max-height: calc(100vh - 142px); overflow-y: auto; }
 }
 
 /* Lesson editor */

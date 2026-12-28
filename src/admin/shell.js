@@ -2,7 +2,7 @@
 // named in the address (#students ...).
 import { requireRole, signOut } from '../auth.js';
 import { applyLang, currentLang } from '../i18n.js';
-import { app, button, byId, el, errorKey, select, t } from './ui.js';
+import { afterDraw, app, beforeDraw, button, byId, canLeave, el, errorKey, isDirty, select, t } from './ui.js';
 
 let area; // { role, pages, loadSetup }, from start()
 const $ = (id) => document.getElementById(id);
@@ -21,7 +21,12 @@ function drawMenu() {
   });
   const all = app.setup?.years ?? [];
   $('year')?.replaceChildren(...(all.length ? [select(
-    { 'aria-label': t('year'), onchange: (e) => { app.yearId = e.target.value; app.notice = null; app.refresh(); } },
+    { 'aria-label': t('year'), onchange: (e) => {
+      if (!canLeave()) { drawMenu(); return; }
+      app.yearId = e.target.value;
+      app.notice = null;
+      app.refresh();
+    } },
     all.map((y) => [y.id, `${t('year')} ${y.name}`]), app.yearId)] : []));
 }
 
@@ -32,6 +37,9 @@ function draw() {
   const panel = $('panel');
   const scroll = drawnPage === pageName() ? panel.scrollTop : 0; // keep the place after a save
   drawnPage = pageName();
+  const focused = panel.contains(document.activeElement) ? document.activeElement : null;
+  const caret = focused?.type === 'text' || focused?.type === 'textarea' ? [focused.selectionStart, focused.selectionEnd] : null;
+  beforeDraw();
   left.setAttribute('aria-busy', String(state === 'loading'));
   left.replaceChildren();
   panel.replaceChildren();
@@ -44,6 +52,15 @@ function draw() {
   else if (state !== 'ready') message(t(state), button('retry', () => app.refresh()));
   else if (page.needsYear && !app.yearId) message(t('year_first'), button('add_year', () => { window.location.hash = 'years'; }));
   else page.render(left, panel);
+  afterDraw();
+  const actions = panel.querySelector('.actions');
+  if (actions) panel.append(actions); // last, so it can stay at the bottom edge
+  // Keep the cursor where it was if the same field is still there.
+  const again = focused?.id && document.getElementById(focused.id);
+  if (again && panel.contains(again)) {
+    again.focus({ preventScroll: true });
+    if (caret) again.setSelectionRange(...caret);
+  }
   panel.scrollTop = scroll;
 }
 
@@ -82,14 +99,26 @@ export async function start(options) {
       $(`lang-${lang === 'km' ? 'en' : 'km'}`).focus(); // the pressed button is now hidden
     });
   }
-  $('logout-btn').addEventListener('click', signOut);
-  window.addEventListener('hashchange', () => {
+  $('logout-btn').addEventListener('click', () => { if (canLeave()) signOut(); });
+  const enter = () => {
     app.notice = null;
+    area.pages[pageName()].enter?.();
     state = 'loading';
     draw();
     window.scrollTo(0, 0);
     app.refresh();
+  };
+  window.addEventListener('hashchange', () => {
+    if (canLeave()) enter();
+    else window.history.replaceState(null, '', `#${drawnPage}`);
   });
+  // The address does not change when the open tab is pressed again.
+  document.querySelector('.tabs').addEventListener('click', (event) => {
+    const link = event.target.closest('a');
+    if (link && link.hash === window.location.hash && canLeave()) enter();
+  });
+  // The browser shows its own words here; a page cannot change them.
+  window.addEventListener('beforeunload', (event) => { if (isDirty()) event.preventDefault(); });
 
   await setLang(currentLang());
   const current = await requireRole(area.role);

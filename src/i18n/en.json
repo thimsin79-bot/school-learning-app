@@ -220,5 +220,14 @@
   "err_file_type": "This type of file cannot be used.",
   "err_file_missing": "The file did not arrive. Try again.",
   "err_file_big": "The file is too big.",
-  "err_upload": "The file could not be sent. Try again."
+  "err_upload": "The file could not be sent. Try again.",
+  "person": "student",
+  "unsaved_leave": "There are changes that are not saved. Leave and lose them?",
+  "err_fields": "Check the boxes marked in red.",
+  "err_required": "Fill in this box.",
+  "err_choose": "Choose one.",
+  "err_bad_unit_number": "Use a whole number from 1 to 99.",
+  "err_bad_order": "Use a whole number from 1 to 999.",
+  "err_unit_exists": "This unit number is already used. Use another number.",
+  "err_future_date": "The date of birth cannot be in the future."
 }

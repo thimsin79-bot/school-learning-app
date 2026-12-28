@@ -56,7 +56,7 @@ const result = (page) => page.waitForFunction(() => {
   const r = document.querySelector('#panel .result');
   return r?.textContent && !r.textContent.includes('កំពុង') ? { text: r.textContent, error: r.classList.contains('error') } : null;
 }).then((h) => h.jsonValue());
-const submit = async (page) => { await page.click('#panel form .main'); return result(page); };
+const submit = async (page) => { await page.click('#panel .main'); return result(page); };
 const settled = (page) => page.waitForFunction(() => document.querySelector('#content').children.length && !document.querySelector('#content > [role=status]'));
 const follow = async (page, selector) => { await page.waitForSelector(selector); await page.$eval(selector, (e) => e.click()); };
 async function layout(page, name) {

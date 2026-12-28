@@ -9,12 +9,8 @@ const ROLES = ['student', 'parent', 'teacher', 'admin'];
 let filter = '';
 let search = '';
 
-function check({ name, username, password, role }) {
-  if (!name || !username || !password || !role) return 'missing';
-  if (username.length < 3 || username.length > 30 || !USERNAME.test(username)) return 'bad_username';
-  if (password.length < MIN_PASSWORD || password.length > 128) return 'bad_password';
-  return null;
-}
+const usernameError = (v) => (v.length >= 3 && v.length <= 30 && USERNAME.test(v.toLowerCase()) ? null : 'err_bad_username');
+const passwordError = (v, all, input) => (input.value.length >= MIN_PASSWORD && input.value.length <= 128 ? null : 'err_bad_password');
 
 export function render(left, panel) {
   const users = app.setup.users.filter((u) => !filter || u.role === filter);
@@ -28,22 +24,22 @@ export function render(left, panel) {
   }).filter(Boolean));
 
   panel.append(form({
+    key: 'account:new',
     title: t('create_title'),
+    serverErrors: { exists: ['username'], bad_username: ['username'], bad_password: ['password'] },
     submit: 'create_title',
     fields: [
-      { name: 'name', label: t('create_name') },
-      { name: 'username', label: t('user_label'), hint: t('create_username_hint'),
+      { name: 'name', label: t('create_name'), required: true },
+      { name: 'username', label: t('user_label'), required: true, check: usernameError, hint: t('create_username_hint'),
         attrs: { maxlength: 30, autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false' } },
-      { name: 'role', label: t('create_role'), type: 'radios', options: ROLES.map((r) => [r, t(`role_${r}`)]) },
-      { name: 'password', label: t('password_label'), type: 'password', hint: t('create_password_hint'),
+      { name: 'role', label: t('create_role'), type: 'radios', required: true, options: ROLES.map((r) => [r, t(`role_${r}`)]) },
+      { name: 'password', label: t('password_label'), type: 'password', required: true, check: passwordError, hint: t('create_password_hint'),
         attrs: { autocomplete: 'new-password', maxlength: 128 } },
-      { name: 'show', label: t('create_show_password'), type: 'checkbox',
+      { name: 'show', label: t('create_show_password'), type: 'checkbox', ignore: true,
         onchange: (e) => { e.target.form.elements.password.type = e.target.checked ? 'text' : 'password'; } },
     ],
     onSubmit: (v, node) => save(async () => {
       const account = { name: v.name, username: v.username.toLowerCase(), role: v.role, password: node.elements.password.value };
-      const code = check(account);
-      if (code) throw Object.assign(new Error(code), { code });
       try {
         await createAccount(account);
       } catch (err) {

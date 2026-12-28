@@ -1,7 +1,7 @@
 // Students of the school: list, add, edit, link parents, import from CSV.
 import { api, apiGet } from '../api.js';
 import { decodeFile, readStudents, TEMPLATE } from '../csv.js';
-import { app, button, byId, day, el, errorKey, form, nameOf, num, pick, register, remove, save, select, t, userOption, usersWithRole } from './ui.js';
+import { app, button, byId, canLeave, day, el, errorKey, form, nameOf, num, pick, register, remove, save, select, t, userOption, usersWithRole } from './ui.js';
 
 export const needsYear = true;
 let students = [];
@@ -9,6 +9,7 @@ let classes = [];
 let filter = 'all'; // all, none, or a class id
 let search = '';
 let mode = { type: 'add' }; // add, edit { id }, import { classId, rows, report }
+let toImport = false;
 
 export async function load() {
   [students, classes] = await Promise.all([
@@ -20,14 +21,22 @@ export async function load() {
 
 // Used by the classes page.
 export function showClass(id) {
+  if (!canLeave()) return;
   filter = id;
   search = '';
   mode = { type: 'add' };
   window.location.hash = 'students';
 }
 export function openImport(id) {
+  if (!canLeave()) return;
   mode = { type: 'import', classId: id };
+  toImport = true;
   window.location.hash = 'students';
+}
+// The Students tab opens the list. Only the button of a class leads to the import.
+export function enter() {
+  if (mode.type === 'import' && !toImport) mode = { type: 'add' };
+  toImport = false;
 }
 
 export function render(left, panel) {
@@ -62,13 +71,17 @@ function renderStudents(left, panel) {
   const s = mode.type === 'edit' ? byId(students, mode.id) : null;
   const taken = new Set(students.filter((x) => x.id !== s?.id).map((x) => x.auth_user_id));
   panel.append(form({
+    key: `student:${s?.id ?? 'new'}`,
     title: s ? t('edit_student') : t('add_student'),
+    serverErrors: { duplicate: ['student_code'], bad_code: ['student_code'] },
     fields: [
-      { name: 'student_code', label: t('student_code'), value: s?.student_code, hint: t('student_code_hint'), attrs: { maxlength: 30 } },
-      { name: 'full_name_km', label: t('name_km'), value: s?.full_name_km },
+      { name: 'student_code', label: t('student_code'), required: true, value: s?.student_code,
+        check: (v) => (/^[a-z0-9][a-z0-9._/-]*$/i.test(v) ? null : 'err_bad_code'), hint: t('student_code_hint'), attrs: { maxlength: 30 } },
+      { name: 'full_name_km', label: t('name_km'), required: true, value: s?.full_name_km },
       { name: 'full_name_en', label: t('name_latin'), value: s?.full_name_en },
       { name: 'sex', label: t('sex'), type: 'select', value: s?.sex, options: [['', t('not_set')], ['M', t('male')], ['F', t('female')]] },
-      { name: 'birth_date', label: t('birth_date'), type: 'date', value: s?.birth_date },
+      { name: 'birth_date', label: t('birth_date'), type: 'date', value: s?.birth_date,
+        check: (v) => (v > new Date().toISOString().slice(0, 10) ? 'err_future_date' : null) },
       { name: 'class_id', label: t('class'), type: 'select', options: [['', t('no_class')], ...classOptions()],
         value: s ? s.class_id : (byId(classes, filter)?.id ?? '') },
       { name: 'auth_user_id', label: t('student_account'), type: 'select', value: s?.auth_user_id, hint: t('student_account_hint'),
@@ -144,6 +157,9 @@ function renderImport(left, panel) {
     app.redraw();
   };
   const node = form({
+    key: 'import',
+    isDirty: () => Boolean(mode.rows), // a chosen file that is not imported yet
+    errors: mode.rows && !mode.classId ? { class_id: 'choose_class_first' } : null,
     title: t('import_students'),
     submit: 'import_now',
     fields: [
@@ -166,7 +182,7 @@ function renderImport(left, panel) {
             return;
           }
           if (!mode.classId) {
-            app.notice = { key: 'choose_class_first', error: true };
+            app.notice = null;
             app.redraw();
           } else check();
         } } },
