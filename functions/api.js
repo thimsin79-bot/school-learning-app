@@ -5,6 +5,10 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import pg from 'pg';
 import { attachDatabasePool } from '@neon/functions';
+import { ApiError, toApiError } from './errors.js';
+import { findRoute } from './routes.js';
+
+const MAX_BODY = 1_000_000; // characters
 
 const pool = new pg.Pool({ connectionString: process.env.APP_DATABASE_URL, max: 5 });
 attachDatabasePool(pool);
@@ -22,7 +26,7 @@ function corsHeaders(request) {
   return {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Headers': 'authorization, content-type',
-    'Access-Control-Allow-Methods': 'GET, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
     Vary: 'Origin',
   };
 }
@@ -63,42 +67,37 @@ async function withUser(userId, fn) {
   }
 }
 
-const routes = {
-  'GET /me': async (client) => {
-    const { rows } = await client.query('select id, name, role from public.current_app_profile()');
-    return rows[0] ?? null;
-  },
-  'GET /students': async (client) => {
-    const { rows } = await client.query(
-      'select id, student_code, full_name_km, full_name_en from public.students order by student_code'
-    );
-    return rows;
-  },
-  'GET /levels': async (client) => {
-    const { rows } = await client.query(
-      'select code, name_km, name_en, sort_order from public.levels order by sort_order'
-    );
-    return rows;
-  },
-};
+async function readBody(request) {
+  if (request.method === 'GET' || request.method === 'DELETE') return {};
+  const raw = await request.text();
+  if (raw.length > MAX_BODY) throw new ApiError(413, 'too_large');
+  try {
+    const body = JSON.parse(raw);
+    if (body && typeof body === 'object' && !Array.isArray(body)) return body;
+  } catch {
+    // answered below
+  }
+  throw new ApiError(400, 'invalid');
+}
 
 const handler = {
   async fetch(request) {
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: corsHeaders(request) });
     }
-    const url = new URL(request.url);
-    const route = routes[`${request.method} ${url.pathname.replace(/\/+$/, '') || '/'}`];
+    const route = findRoute(request.method, new URL(request.url).pathname);
     if (!route) return json(request, 404, { error: 'not_found' });
 
     const userId = await userIdFrom(request);
     if (!userId) return json(request, 401, { error: 'unauthorized' });
 
     try {
-      const data = await withUser(userId, route);
-      if (data === null) return json(request, 403, { error: 'no_app_role' });
+      const body = await readBody(request);
+      const data = await withUser(userId, (db) => route.handler(db, { params: route.params, body }));
       return json(request, 200, data);
     } catch (err) {
+      const known = toApiError(err);
+      if (known) return json(request, known.status, { error: known.code });
       console.error('request failed', err.code ?? err.message);
       return json(request, 500, { error: 'server_error' });
     }

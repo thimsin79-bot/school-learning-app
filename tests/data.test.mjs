@@ -7,13 +7,14 @@
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const migration = readFileSync(join(root, 'supabase/migrations/20261228000000_phase1_core.sql'), 'utf8');
+const migrations = readdirSync(join(root, 'supabase/migrations')).sort()
+  .map((file) => readFileSync(join(root, 'supabase/migrations', file), 'utf8'));
 const seed = readFileSync(join(root, 'supabase/seed.sql'), 'utf8');
 
 // Made-up test users. No real people.
@@ -44,7 +45,7 @@ before(async () => {
     );
   `);
 
-  await db.exec(migration);
+  for (const migration of migrations) await db.exec(migration);
   await db.exec(seed);
 
   await db.exec(`

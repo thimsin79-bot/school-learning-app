@@ -1,0 +1,131 @@
+// Import a class list. With dryRun, nothing is written: the caller gets the
+// same row-by-row report as a preview. A real import writes all rows or none.
+import { ApiError } from './errors.js';
+import { isDate, studentCode, uuid } from './validate.js';
+
+const MAX_ROWS = 500;
+const SEX = { m: 'M', male: 'M', ប្រុស: 'M', ប: 'M', f: 'F', female: 'F', ស្រី: 'F', ស: 'F' };
+
+const clean = (value) => (typeof value === 'string' ? value.trim() : '');
+
+// Accepts 2015-03-09 and 9/3/2015 (day first, as written in Cambodia).
+function readDate(value) {
+  const dayFirst = value.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+  const iso = dayFirst
+    ? `${dayFirst[3]}-${dayFirst[2].padStart(2, '0')}-${dayFirst[1].padStart(2, '0')}`
+    : value;
+  return isDate(iso) ? iso : null;
+}
+
+function readRow(raw) {
+  const errors = [];
+  const row = {
+    student_code: clean(raw?.student_code),
+    full_name_km: clean(raw?.full_name_km),
+    full_name_en: clean(raw?.full_name_en) || null,
+    sex: null,
+    birth_date: null,
+  };
+
+  if (!row.student_code) errors.push('no_code');
+  else {
+    try {
+      studentCode(row.student_code);
+    } catch {
+      errors.push('bad_code');
+    }
+  }
+
+  if (!row.full_name_km) errors.push('no_name');
+  // "???" or a replacement mark means the file lost its Khmer letters.
+  else if (/[?\uFFFD]/.test(row.full_name_km) || !/\p{L}/u.test(row.full_name_km)) errors.push('broken_name');
+  else if (row.full_name_km.length > 100) errors.push('long_name');
+  if (row.full_name_en?.length > 100) errors.push('long_name');
+
+  const sexText = clean(raw?.sex);
+  if (sexText) {
+    row.sex = SEX[sexText.toLowerCase()] ?? null;
+    if (!row.sex) errors.push('bad_sex');
+  }
+
+  const dateText = clean(raw?.birth_date);
+  if (dateText) {
+    row.birth_date = readDate(dateText);
+    if (!row.birth_date || row.birth_date > new Date().toISOString().slice(0, 10)) errors.push('bad_birth_date');
+  }
+  return { row, errors };
+}
+
+export async function importStudents(db, { class_id, rows, dry_run }) {
+  uuid(class_id);
+  if (!Array.isArray(rows) || rows.length === 0) throw new ApiError(400, 'no_rows');
+  if (rows.length > MAX_ROWS) throw new ApiError(400, 'too_many_rows');
+  const found = await db.query('select id, academic_year_id from public.classes where id = $1', [class_id]);
+  const classRow = found.rows[0];
+  if (!classRow) throw new ApiError(404, 'not_found');
+
+  const read = rows.map(readRow);
+  const codes = read.map((r) => r.row.student_code);
+  const { rows: existing } = await db.query(
+    `select s.id, s.student_code, s.full_name_km, s.full_name_en, s.sex, s.birth_date::text as birth_date,
+            e.class_id, c.name as class_name
+     from public.students s
+     left join public.enrollments e
+       on e.student_id = s.id and e.academic_year_id = $2 and e.status = 'active'
+     left join public.classes c on c.id = e.class_id
+     where s.student_code = any($1::text[])`,
+    [codes, classRow.academic_year_id]
+  );
+  const byCode = new Map(existing.map((s) => [s.student_code, s]));
+
+  const seen = new Set();
+  const report = read.map(({ row, errors }, index) => {
+    if (row.student_code && seen.has(row.student_code)) errors.push('repeated_code');
+    seen.add(row.student_code);
+    const old = byCode.get(row.student_code);
+    if (old?.class_id && old.class_id !== class_id) errors.push('other_class');
+
+    // An empty cell keeps what is already saved.
+    const merged = old ? {
+      ...row,
+      full_name_en: row.full_name_en ?? old.full_name_en,
+      sex: row.sex ?? old.sex,
+      birth_date: row.birth_date ?? old.birth_date,
+    } : row;
+    const changed = old && ['full_name_km', 'full_name_en', 'sex', 'birth_date'].some((k) => merged[k] !== old[k]);
+
+    let status = 'new';
+    if (errors.length) status = 'error';
+    else if (old) status = changed ? 'update' : old.class_id ? 'same' : 'enroll';
+    return {
+      line: index + 1,
+      status,
+      errors,
+      ...merged,
+      old_name: changed && old.full_name_km !== merged.full_name_km ? old.full_name_km : null,
+      other_class: errors.includes('other_class') ? old.class_name : null,
+    };
+  });
+
+  const counts = { new: 0, update: 0, enroll: 0, same: 0, error: 0 };
+  for (const r of report) counts[r.status] += 1;
+  const result = { saved: false, counts, rows: report };
+  if (dry_run !== false || counts.error) return result;
+
+  const { rows: ids } = await db.query(
+    `insert into public.students (student_code, full_name_km, full_name_en, sex, birth_date)
+     select * from unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::date[])
+     on conflict (student_code) do update set
+       full_name_km = excluded.full_name_km, full_name_en = excluded.full_name_en,
+       sex = excluded.sex, birth_date = excluded.birth_date
+     returning id`,
+    ['student_code', 'full_name_km', 'full_name_en', 'sex', 'birth_date'].map((k) => report.map((r) => r[k]))
+  );
+  await db.query(
+    `insert into public.enrollments (student_id, class_id, academic_year_id)
+     select id, $2, $3 from unnest($1::uuid[]) as id
+     on conflict (student_id, class_id) do update set status = 'active', end_date = null`,
+    [ids.map((r) => r.id), class_id, classRow.academic_year_id]
+  );
+  return { ...result, saved: true };
+}

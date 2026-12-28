@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev-server.mjs",
-    "test": "node --test tests/data.test.mjs"
+    "test": "node --test tests/data.test.mjs tests/admin.test.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.3.0",

@@ -1,0 +1,190 @@
+// Students of the school: list, add, edit, link parents, import from CSV.
+import { api, apiGet } from '../api.js';
+import { decodeFile, readStudents, TEMPLATE } from '../csv.js';
+import { app, button, byId, day, el, errorKey, form, nameOf, num, pick, register, remove, save, select, t, userOption, usersWithRole } from './ui.js';
+
+export const needsYear = true;
+let students = [];
+let classes = [];
+let filter = 'all'; // all, none, or a class id
+let search = '';
+let mode = { type: 'add' }; // add, edit { id }, import { classId, rows, report }
+
+export async function load() {
+  [students, classes] = await Promise.all([
+    apiGet(`/years/${app.yearId}/students`),
+    apiGet(`/years/${app.yearId}/classes`),
+  ]);
+  if (!['all', 'none'].includes(filter) && !byId(classes, filter)) filter = 'all';
+}
+
+// Used by the classes page.
+export function showClass(id) {
+  filter = id;
+  search = '';
+  mode = { type: 'add' };
+  window.location.hash = 'students';
+}
+export function openImport(id) {
+  mode = { type: 'import', classId: id };
+  window.location.hash = 'students';
+}
+
+export function render(left, panel) {
+  if (mode.type === 'import') renderImport(left, panel);
+  else renderStudents(left, panel);
+}
+
+const classOptions = () => classes.map((c) => [c.id, c.name]);
+
+function renderStudents(left, panel) {
+  const shown = students.filter((s) => filter === 'all' || (filter === 'none' ? !s.class_id : s.class_id === filter));
+  left.append(...register({
+    title: t('students'),
+    empty: t('empty_admin'),
+    search: { value: search, onChange: (value) => { search = value; } },
+    tools: [
+      select({ 'aria-label': t('class'), onchange: (e) => { filter = e.target.value; app.redraw(); } },
+        [['all', t('all_classes')], ['none', t('no_class')], ...classOptions()], filter),
+      button('add_student', () => pick(() => { mode = { type: 'add' }; })),
+      button('import_students', () => pick(() => { mode = { type: 'import', classId: ['all', 'none'].includes(filter) ? '' : filter }; })),
+    ],
+    items: shown.map((s) => ({
+      title: nameOf(s),
+      note: byId(classes, s.class_id)?.name ?? t('no_class'),
+      code: s.student_code,
+      words: `${s.full_name_km} ${s.full_name_en ?? ''}`,
+      selected: mode.id === s.id,
+      onPick: () => pick(() => { mode = { type: 'edit', id: s.id }; }),
+    })),
+  }).filter(Boolean));
+
+  const s = mode.type === 'edit' ? byId(students, mode.id) : null;
+  const taken = new Set(students.filter((x) => x.id !== s?.id).map((x) => x.auth_user_id));
+  panel.append(form({
+    title: s ? t('edit_student') : t('add_student'),
+    fields: [
+      { name: 'student_code', label: t('student_code'), value: s?.student_code, hint: t('student_code_hint'), attrs: { maxlength: 30 } },
+      { name: 'full_name_km', label: t('name_km'), value: s?.full_name_km },
+      { name: 'full_name_en', label: t('name_latin'), value: s?.full_name_en },
+      { name: 'sex', label: t('sex'), type: 'select', value: s?.sex, options: [['', t('not_set')], ['M', t('male')], ['F', t('female')]] },
+      { name: 'birth_date', label: t('birth_date'), type: 'date', value: s?.birth_date },
+      { name: 'class_id', label: t('class'), type: 'select', options: [['', t('no_class')], ...classOptions()],
+        value: s ? s.class_id : (byId(classes, filter)?.id ?? '') },
+      { name: 'auth_user_id', label: t('student_account'), type: 'select', value: s?.auth_user_id, hint: t('student_account_hint'),
+        options: [['', t('none')], ...usersWithRole('student').filter((u) => !taken.has(u.id)).map(userOption)] },
+    ],
+    onSubmit: (v) => save(async () => {
+      await api(s ? 'PUT' : 'POST', s ? `/students/${s.id}` : '/students', { ...v, academic_year_id: app.yearId });
+      return v.full_name_km;
+    }),
+  }));
+  if (!s) return;
+
+  const linked = new Set(s.guardians.map((g) => g.parent_user_id));
+  const parents = usersWithRole('parent').filter((u) => !linked.has(u.id));
+  const chooser = select({ id: 'parent', 'aria-label': t('parents') }, [['', t('choose_parent')], ...parents.map(userOption)]);
+  panel.append(
+    el('h3', {}, t('parents')),
+    s.guardians.length > 0 && el('ul', { class: 'links-list' }, s.guardians.map((g) => el('li', {},
+      el('span', {}, byId(app.setup.users, g.parent_user_id)?.name ?? '?'),
+      button('unlink', () => save(() => api('DELETE', `/guardians/${g.id}`).then(() => ''), 'parent_unlinked'))))),
+    parents.length
+      ? el('div', { class: 'inline' }, chooser, button('link', () => chooser.value
+        && save(() => api('POST', `/students/${s.id}/guardians`, { parent_user_id: chooser.value }).then(() => ''), 'parent_linked')))
+      : el('p', { class: 'hint' }, t('no_parents')),
+    button('delete_student', () => remove(`${t('delete_student')}: ${s.full_name_km} (${s.student_code})?`, async () => {
+      await api('DELETE', `/students/${s.id}`);
+      mode = { type: 'add' };
+    }), 'danger'));
+}
+
+// --- Import -------------------------------------------------------------------
+
+const problem = (row) => row.errors.map((e) => (e === 'other_class' ? `${t('row_other_class')} ${row.other_class}` : t(`row_${e}`))).join(' ');
+
+function renderImport(left, panel) {
+  const { report } = mode;
+  const back = button('back_to_students', () => pick(() => { mode = { type: 'add' }; }));
+  if (!report) {
+    left.append(
+      el('div', { class: 'register-head' }, el('h2', {}, t('import_students'))),
+      el('div', { class: 'tools' }, back, button('get_template', saveTemplate)),
+      el('ol', { class: 'steps' }, ['import_step_1', 'import_step_2', 'import_step_3', 'import_step_4'].map((k) => el('li', {}, t(k)))));
+  } else {
+    const order = { error: 0, update: 1, new: 2, enroll: 3, same: 4 };
+    const rows = [...report.rows].sort((a, b) => order[a.status] - order[b.status] || a.line - b.line);
+    left.append(
+      el('div', { class: 'register-head' }, el('h2', {}, t(report.saved ? 'import_result' : 'preview')), el('span', { class: 'count' }, num(report.rows.length))),
+      el('p', { class: 'summary' }, ['error', 'new', 'update', 'enroll', 'same'].filter((k) => report.counts[k])
+        .map((k) => el('span', { class: `tag ${k}` }, `${t(`row_${k}`)} ${num(report.counts[k])}`))),
+      el('div', { class: 'tools' }, back),
+      el('div', { class: 'sheet preview' }, el('ol', {}, rows.map((r) => el('li', { value: r.line, style: `--line: ${r.line}` },
+        el('div', { class: 'pick' },
+          el('strong', {}, r.full_name_km || t('row_empty')),
+          el('small', {}, [r.full_name_en, r.sex && t(r.sex === 'M' ? 'male' : 'female'), r.birth_date && day(r.birth_date), r.student_code].filter(Boolean).join(', ')),
+          r.old_name && el('small', {}, `${t('old_name')} ${r.old_name}`),
+          r.errors.length > 0 && el('small', { class: 'error' }, problem(r))),
+        el('span', { class: `tag ${r.status}` }, t(`row_${r.status}`)))))));
+  }
+
+  const ready = report && !report.saved && report.counts.error === 0;
+  const send = (dry_run) => api('POST', '/students/import', { class_id: mode.classId, rows: mode.rows, dry_run });
+  const check = async () => {
+    mode.report = null;
+    app.notice = null;
+    if (mode.rows && mode.classId) {
+      try {
+        mode.report = await send(true);
+        app.notice = mode.report.counts.error ? { key: 'import_has_errors', error: true } : { key: 'import_ready' };
+      } catch (err) {
+        app.notice = { key: errorKey(err), error: true };
+      }
+    }
+    app.redraw();
+  };
+  const node = form({
+    title: t('import_students'),
+    submit: 'import_now',
+    fields: [
+      { name: 'class_id', label: t('class'), type: 'select', value: mode.classId, options: [['', t('choose')], ...classOptions()],
+        hint: classes.length ? null : t('no_classes'), attrs: { onchange: (e) => { mode.classId = e.target.value; check(); } } },
+      { name: 'file', label: t('csv_file'), type: 'file', hint: mode.fileName ? `${t('chosen_file')} ${mode.fileName}` : t('csv_hint'),
+        attrs: { accept: '.csv,.txt,text/csv', onchange: async (e) => {
+          const [file] = e.target.files;
+          if (!file) return;
+          mode.fileName = file.name;
+          mode.rows = null;
+          try {
+            mode.rows = readStudents(decodeFile(await file.arrayBuffer()));
+            if (!mode.rows.length) throw new Error('no_rows');
+          } catch (err) {
+            mode.rows = null;
+            mode.report = null;
+            app.notice = { key: errorKey({ code: err.message }), error: true };
+            app.redraw();
+            return;
+          }
+          if (!mode.classId) {
+            app.notice = { key: 'choose_class_first', error: true };
+            app.redraw();
+          } else check();
+        } } },
+    ],
+    onSubmit: () => save(async () => {
+      const result = await send(false);
+      mode.report = result;
+      if (!result.saved) throw Object.assign(new Error('errors'), { code: 'invalid' });
+      mode.rows = null;
+      mode.fileName = null;
+    }, 'import_done'),
+  });
+  node.querySelector('button.main').disabled = !ready;
+  panel.append(node);
+}
+
+function saveTemplate() {
+  const url = URL.createObjectURL(new Blob([TEMPLATE], { type: 'text/csv;charset=utf-8' }));
+  el('a', { href: url, download: 'students.csv' }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

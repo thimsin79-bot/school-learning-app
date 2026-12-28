@@ -1,4 +1,4 @@
-// Shared script for the four role home pages. The role comes from <body data-role>.
+// Shared script for the student, parent and teacher home pages. The role comes from <body data-role>.
 import { requireRole, signOut } from './auth.js';
 import { apiGet } from './api.js';
 import { applyLang, currentLang } from './i18n.js';
@@ -12,12 +12,6 @@ let statusKey = 'loading';
 function render() {
   byId('status').textContent = statusKey ? dict[statusKey] : '';
   byId('retry-btn').hidden = statusKey !== 'error_data';
-  const count = byId('student-count'); // admin page only
-  if (count) {
-    const total = students?.length ? String(students.length) : '';
-    // Not every browser has Khmer number data, so map the digits here.
-    count.textContent = currentLang() === 'km' ? total.replace(/\d/g, (d) => '០១២៣៤៥៦៧៨៩'[d]) : total;
-  }
   const list = byId('students');
   list.replaceChildren(...(students ?? []).map((s) => {
     const item = document.createElement('li');
@@ -51,15 +45,8 @@ async function loadStudents() {
   render();
 }
 
-async function switchLang(event) {
-  const chosen = event.currentTarget;
-  const other = byId(chosen.id === 'lang-km' ? 'lang-en' : 'lang-km');
-  await setLang(chosen.lang || chosen.id.slice(-2));
-  // The admin page hides the button of the current language: keep keyboard focus.
-  if (!chosen.offsetParent) other.focus();
-}
-byId('lang-km').addEventListener('click', switchLang);
-byId('lang-en').addEventListener('click', switchLang);
+byId('lang-km').addEventListener('click', () => setLang('km'));
+byId('lang-en').addEventListener('click', () => setLang('en'));
 byId('logout-btn').addEventListener('click', signOut);
 byId('retry-btn').addEventListener('click', loadStudents);
 

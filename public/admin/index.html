@@ -22,64 +22,25 @@
   </header>
 
   <div id="content" hidden>
-    <nav class="jump">
-      <a href="#register" data-i18n="students_admin">សិស្សទាំងអស់</a>
-      <a href="#create" data-i18n="create_title">បង្កើតគណនី</a>
-    </nav>
+    <div class="menu">
+      <div class="menu-inner">
+        <nav class="tabs">
+          <a href="#students" data-i18n="students">សិស្ស</a>
+          <a href="#classes" data-i18n="classes">ថ្នាក់</a>
+          <a href="#subjects" data-i18n="subjects">មុខវិជ្ជា</a>
+          <a href="#years" data-i18n="years">ឆ្នាំសិក្សា</a>
+          <a href="#accounts" data-i18n="accounts">គណនី</a>
+        </nav>
+        <div id="year"></div>
+      </div>
+    </div>
 
     <main class="desk">
-      <section class="register" id="register">
-        <div class="register-head">
-          <h2 data-i18n="students_admin">សិស្សទាំងអស់</h2>
-          <span class="count" id="student-count"></span>
-        </div>
-        <div class="sheet">
-          <ol id="students"></ol>
-          <p id="status" role="status"></p>
-          <button type="button" id="retry-btn" data-i18n="retry" hidden>សាកម្ដងទៀត</button>
-        </div>
-      </section>
-
-      <section class="create" id="create">
-        <form id="create-form" method="post" novalidate>
-          <h2 data-i18n="create_title">បង្កើតគណនី</h2>
-
-          <div class="field">
-            <label for="new-name" data-i18n="create_name">ឈ្មោះពេញ</label>
-            <input id="new-name" name="name" autocomplete="off" maxlength="100">
-          </div>
-
-          <div class="field">
-            <label for="new-username" data-i18n="user_label">អ្នកប្រើ</label>
-            <input id="new-username" name="username" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30" aria-describedby="username-hint">
-            <p class="hint" id="username-hint" data-i18n="create_username_hint"></p>
-          </div>
-
-          <fieldset class="field roles">
-            <legend data-i18n="create_role">តួនាទី</legend>
-            <label><input type="radio" name="role" value="student"> <span data-i18n="role_student">សិស្ស</span></label>
-            <label><input type="radio" name="role" value="parent"> <span data-i18n="role_parent">ឪពុកម្ដាយ</span></label>
-            <label><input type="radio" name="role" value="teacher"> <span data-i18n="role_teacher">គ្រូ</span></label>
-            <label><input type="radio" name="role" value="admin"> <span data-i18n="role_admin">អ្នកគ្រប់គ្រង</span></label>
-          </fieldset>
-
-          <div class="field">
-            <label for="new-password" data-i18n="password_label">លេខសម្ងាត់</label>
-            <input id="new-password" name="password" type="password" autocomplete="new-password" maxlength="128" aria-describedby="password-hint">
-            <p class="hint" id="password-hint" data-i18n="create_password_hint"></p>
-            <label class="check"><input type="checkbox" id="show-password"> <span data-i18n="create_show_password">បង្ហាញលេខសម្ងាត់</span></label>
-          </div>
-
-          <div class="submit">
-            <button type="submit" id="create-btn" data-i18n="create_title">បង្កើតគណនី</button>
-            <p class="result" role="status"><span id="create-message"></span> <strong id="created-name"></strong></p>
-          </div>
-        </form>
-      </section>
+      <section class="register" id="list"></section>
+      <section class="create" id="panel"></section>
     </main>
   </div>
 
-  <script type="module" src="../../src/create-user.js"></script>
-  <script type="module" src="../../src/role-page.js"></script>
+  <script type="module" src="../../src/admin/main.js"></script>
 </body>
 </html>

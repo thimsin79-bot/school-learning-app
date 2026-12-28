@@ -154,5 +154,5 @@ from (values
 join public.levels l on l.code = v.level_code
 join public.tracks t on t.code = v.track_code
 join public.subjects s on s.code = v.subject_code
-on conflict (level_id, track_id, subject_id) do update set
+on conflict (academic_year_id, level_id, track_id, subject_id) do update set
   hours_per_week = excluded.hours_per_week;

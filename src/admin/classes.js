@@ -1,0 +1,93 @@
+// Classes of the chosen year, with a homeroom teacher and one teacher per subject.
+import { api, apiGet } from '../api.js';
+import { app, button, byId, el, errorKey, form, levelTrackName, levelTracks, nameOf, num, pick, register, remove, save, select, t, userOption, usersWithRole } from './ui.js';
+import { openImport, showClass } from './students.js';
+
+export const needsYear = true;
+let classes = [];
+let selected = null;
+let subjects = [];
+let lastTeacher = null; // subject whose teacher was just changed: { id, key, error }
+
+export async function load() {
+  classes = await apiGet(`/years/${app.yearId}/classes`);
+  if (!byId(classes, selected)) selected = null;
+  subjects = selected ? await apiGet(`/classes/${selected}/subjects`) : [];
+}
+
+export function render(left, panel) {
+  const placeOf = (c) => levelTrackName(byId(app.setup.levels, c.level_id), byId(app.setup.tracks, c.track_id));
+  const chosen = byId(classes, selected);
+  left.append(...register({
+    title: t('classes'),
+    empty: t('no_classes'),
+    tools: [button('add_class', () => { selected = null; pick(() => {}); })],
+    items: classes.map((c) => ({
+      title: c.name,
+      note: [placeOf(c), byId(app.setup.users, c.homeroom_teacher_id)?.name].filter(Boolean).join(', '),
+      code: `${num(c.students)} ${t('people')}`,
+      selected: c.id === selected,
+      onPick: async () => {
+        app.notice = null;
+        lastTeacher = null;
+        selected = c.id;
+        await app.refresh();
+        document.getElementById('panel').scrollIntoView({ block: 'nearest' });
+        if (window.innerWidth < 960) document.getElementById('panel').scrollIntoView();
+      },
+    })),
+  }).filter(Boolean));
+
+  const teachers = [['', t('none')], ...usersWithRole('teacher').map(userOption)];
+  const homeroom = { name: 'homeroom_teacher_id', label: t('homeroom'), type: 'select', options: teachers, value: chosen?.homeroom_teacher_id };
+  const name = { name: 'name', label: t('class_name'), value: chosen?.name, hint: t('class_name_hint'), attrs: { maxlength: 40 } };
+
+  if (!chosen) {
+    panel.append(form({
+      title: t('add_class'),
+      fields: [
+        { name: 'place', label: t('level'), type: 'select', options: [['', t('choose')], ...levelTracks().map((p) => [p.value, p.label])] },
+        name, homeroom,
+      ],
+      onSubmit: (v) => save(async () => {
+        const [level_id, track_id] = v.place.split('|');
+        await api('POST', '/classes', { academic_year_id: app.yearId, level_id, track_id, name: v.name, homeroom_teacher_id: v.homeroom_teacher_id });
+        return v.name;
+      }, 'class_added'),
+    }));
+    return;
+  }
+
+  panel.append(
+    form({
+      title: `${chosen.name}, ${placeOf(chosen)}`,
+      fields: [name, homeroom],
+      onSubmit: (v) => save(() => api('PUT', `/classes/${chosen.id}`, v)),
+    }),
+    el('div', { class: 'links' },
+      button('see_students', () => showClass(chosen.id)),
+      button('import_students', () => openImport(chosen.id))),
+    el('h3', {}, t('subject_teachers')),
+    teachers.length === 1 ? el('p', { class: 'hint' }, t('no_teachers')) : el('ul', { class: 'teachers' }, subjects.map((s) => el('li', {},
+      el('label', { for: `t-${s.subject_id}`, class: s.hours_per_week === null ? 'child' : null }, nameOf(s)),
+      select({
+        id: `t-${s.subject_id}`,
+        onchange: async (e) => {
+          const node = e.target;
+          try {
+            await api('PUT', `/classes/${chosen.id}/teachers`, { subject_id: s.subject_id, teacher_id: node.value });
+            lastTeacher = { id: s.subject_id, key: 'saved' };
+          } catch (err) {
+            lastTeacher = { id: s.subject_id, key: errorKey(err), error: true };
+          }
+          app.notice = null;
+          await app.refresh();
+          document.getElementById(`t-${s.subject_id}`)?.focus({ preventScroll: true });
+        },
+      }, teachers, s.teacher_id),
+      lastTeacher?.id === s.subject_id && el('small', { role: 'status', class: lastTeacher.error ? 'error' : null }, t(lastTeacher.key))))),
+    button('delete_class', () => remove(`${t('delete_class')}: ${chosen.name}?`, async () => {
+      await api('DELETE', `/classes/${chosen.id}`);
+      selected = null;
+    }), 'danger'));
+}
