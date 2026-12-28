@@ -1,13 +1,32 @@
--- Phase 1: people, school structure, roles and Row Level Security.
+-- Phase 1 core (Neon version): people, school structure, roles and Row Level Security.
+--
+-- Identity: Neon Auth. Users live in neon_auth."user"; the app role is its `role`
+-- column (admin, teacher, parent, student). Users cannot change it: the app
+-- database role has no privilege on neon_auth.
+--
+-- Request identity: a Neon Function sets the signed-in user's id per transaction:
+--   select set_config('app.user_id', '<uuid from verified token>', true);
+-- Every policy reads that setting through current_app_user(). With no setting,
+-- nothing is visible.
+--
+-- The app connects as role app_api (no BYPASSRLS, not the table owner).
 -- Every table has RLS enabled. With no matching policy, access is denied.
 
--- gen_random_uuid() is built into PostgreSQL 13+, so no extension is needed.
+-- ---------------------------------------------------------------------------
+-- Application database role (used by Neon Functions)
+-- ---------------------------------------------------------------------------
+
+do $$
+begin
+  if not exists (select 1 from pg_roles where rolname = 'app_api') then
+    create role app_api nologin;
+  end if;
+end;
+$$;
 
 -- ---------------------------------------------------------------------------
 -- Shared helpers
 -- ---------------------------------------------------------------------------
-
-create type public.app_role as enum ('admin', 'teacher', 'parent', 'student');
 
 create or replace function public.set_updated_at()
 returns trigger
@@ -20,67 +39,35 @@ begin
 end;
 $$;
 
+-- The signed-in user's id for this transaction, or null.
+create or replace function public.current_app_user()
+returns uuid
+language sql
+stable
+set search_path = ''
+as $$
+  select nullif(current_setting('app.user_id', true), '')::uuid;
+$$;
+
+-- The app role of the signed-in user, or null (no account, banned, or role 'user').
+-- Security definer: reads neon_auth."user", which app_api cannot read directly.
+create or replace function public.current_app_role()
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select u.role
+  from neon_auth."user" u
+  where u.id = public.current_app_user()
+    and u.role in ('admin', 'teacher', 'parent', 'student')
+    and not coalesce(u.banned, false);
+$$;
+
 -- ---------------------------------------------------------------------------
 -- People
 -- ---------------------------------------------------------------------------
-
-create table public.profiles (
-  id            uuid primary key references auth.users (id) on delete cascade,
-  role          public.app_role not null default 'student',
-  full_name_km  text,
-  full_name_en  text,
-  language      text not null default 'km' check (language in ('km', 'en')),
-  active        boolean not null default true,
-  created_at    timestamptz not null default now(),
-  updated_at    timestamptz not null default now()
-);
-
-create trigger profiles_set_updated_at
-  before update on public.profiles
-  for each row execute function public.set_updated_at();
-
--- Every new auth user gets a profile. The role is always 'student' here;
--- an admin changes it afterwards. Public sign-up must be turned off in Auth settings.
-create or replace function public.handle_new_user()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  insert into public.profiles (id, role)
-  values (new.id, 'student');
-  return new;
-end;
-$$;
-
-create trigger on_auth_user_created
-  after insert on auth.users
-  for each row execute function public.handle_new_user();
-
--- Users cannot change their own role or active flag. Only an admin can.
--- The service role (Edge Functions) has no auth.uid(), so it is allowed.
-create or replace function public.protect_profile_privileges()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  if (select auth.uid()) is not null
-     and not public.is_admin()
-     and (new.role is distinct from old.role or new.active is distinct from old.active)
-  then
-    raise exception 'Only an admin can change a role or activate/deactivate a user'
-      using errcode = '42501';
-  end if;
-  return new;
-end;
-$$;
-
-create trigger profiles_protect_privileges
-  before update on public.profiles
-  for each row execute function public.protect_profile_privileges();
 
 create table public.students (
   id            uuid primary key default gen_random_uuid(),
@@ -89,7 +76,8 @@ create table public.students (
   full_name_en  text,
   sex           text check (sex in ('M', 'F')),
   birth_date    date,
-  profile_id    uuid unique references public.profiles (id) on delete set null,
+  -- The student's own login, if they have one (Grades 5 to 12).
+  auth_user_id  uuid unique references neon_auth."user" (id) on delete set null,
   created_at    timestamptz not null default now(),
   updated_at    timestamptz not null default now()
 );
@@ -99,20 +87,64 @@ create trigger students_set_updated_at
   for each row execute function public.set_updated_at();
 
 create table public.student_guardians (
-  id                 uuid primary key default gen_random_uuid(),
-  student_id         uuid not null references public.students (id) on delete cascade,
-  parent_profile_id  uuid not null references public.profiles (id) on delete cascade,
-  relationship       text,
-  created_at         timestamptz not null default now(),
-  updated_at         timestamptz not null default now(),
-  unique (student_id, parent_profile_id)
+  id               uuid primary key default gen_random_uuid(),
+  student_id       uuid not null references public.students (id) on delete cascade,
+  parent_user_id   uuid not null references neon_auth."user" (id) on delete cascade,
+  relationship     text,
+  created_at       timestamptz not null default now(),
+  updated_at       timestamptz not null default now(),
+  unique (student_id, parent_user_id)
 );
 
-create index student_guardians_parent_idx on public.student_guardians (parent_profile_id);
+create index student_guardians_parent_idx on public.student_guardians (parent_user_id);
 
 create trigger student_guardians_set_updated_at
   before update on public.student_guardians
   for each row execute function public.set_updated_at();
+
+-- Role checks for policies. Security definer so they can call current_app_role()
+-- and read the link tables without recursing into their own policies.
+create or replace function public.is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select public.current_app_role() = 'admin';
+$$;
+
+create or replace function public.is_guardian_of(p_student_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select public.current_app_role() = 'parent'
+     and exists (
+       select 1
+       from public.student_guardians g
+       where g.student_id = p_student_id
+         and g.parent_user_id = public.current_app_user()
+     );
+$$;
+
+create or replace function public.is_student_self(p_student_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select public.current_app_role() = 'student'
+     and exists (
+       select 1
+       from public.students s
+       where s.id = p_student_id
+         and s.auth_user_id = public.current_app_user()
+     );
+$$;
 
 -- ---------------------------------------------------------------------------
 -- School structure
@@ -237,67 +269,10 @@ create trigger level_subjects_set_updated_at
   before update on public.level_subjects
   for each row execute function public.set_updated_at();
 
--- Role helpers. Defined after the tables they read, because SQL function bodies
--- are checked when created.
--- Role lookups for policies. Security definer so they can read profiles
--- without recursing into profiles' own RLS policies.
-create or replace function public.is_admin()
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select exists (
-    select 1
-    from public.profiles p
-    where p.id = (select auth.uid())
-      and p.role = 'admin'
-      and p.active
-  );
-$$;
-
-create or replace function public.is_guardian_of(p_student_id uuid)
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select exists (
-    select 1
-    from public.student_guardians g
-    join public.profiles p on p.id = g.parent_profile_id
-    where g.student_id = p_student_id
-      and g.parent_profile_id = (select auth.uid())
-      and p.role = 'parent'
-      and p.active
-  );
-$$;
-
-create or replace function public.is_student_self(p_student_id uuid)
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select exists (
-    select 1
-    from public.students s
-    join public.profiles p on p.id = s.profile_id
-    where s.id = p_student_id
-      and s.profile_id = (select auth.uid())
-      and p.role = 'student'
-      and p.active
-  );
-$$;
-
 -- ---------------------------------------------------------------------------
 -- Row Level Security
 -- ---------------------------------------------------------------------------
 
-alter table public.profiles          enable row level security;
 alter table public.students          enable row level security;
 alter table public.student_guardians enable row level security;
 alter table public.academic_years    enable row level security;
@@ -308,34 +283,16 @@ alter table public.tracks            enable row level security;
 alter table public.subjects          enable row level security;
 alter table public.level_subjects    enable row level security;
 
--- Anonymous visitors get no table access at all.
-revoke all on all tables in schema public from anon;
-revoke all on all functions in schema public from anon;
-grant usage on schema public to anon, authenticated;
-grant select, insert, update, delete on all tables in schema public to authenticated;
-grant execute on all functions in schema public to authenticated;
-
--- profiles: a user sees their own row. Admins see and manage all rows.
-create policy profiles_select_own_or_admin on public.profiles
-  for select to authenticated
-  using (id = (select auth.uid()) or public.is_admin());
-
-create policy profiles_update_own_or_admin on public.profiles
-  for update to authenticated
-  using (id = (select auth.uid()) or public.is_admin())
-  with check (id = (select auth.uid()) or public.is_admin());
-
-create policy profiles_admin_insert on public.profiles
-  for insert to authenticated
-  with check (public.is_admin());
-
-create policy profiles_admin_delete on public.profiles
-  for delete to authenticated
-  using (public.is_admin());
+-- Only app_api may use these tables. No other role gets any access.
+revoke all on all tables in schema public from public;
+grant usage on schema public to app_api;
+grant select, insert, update, delete on all tables in schema public to app_api;
+grant execute on all functions in schema public to app_api;
+alter default privileges in schema public grant select, insert, update, delete on tables to app_api;
 
 -- students: admin; the student themself; a parent linked by student_guardians.
 create policy students_select on public.students
-  for select to authenticated
+  for select to app_api
   using (
     public.is_admin()
     or public.is_student_self(id)
@@ -343,21 +300,21 @@ create policy students_select on public.students
   );
 
 create policy students_admin_write on public.students
-  for all to authenticated
+  for all to app_api
   using (public.is_admin())
   with check (public.is_admin());
 
 -- student_guardians: admin; a parent sees their own links.
 create policy student_guardians_select on public.student_guardians
-  for select to authenticated
-  using (public.is_admin() or parent_profile_id = (select auth.uid()));
+  for select to app_api
+  using (public.is_admin() or parent_user_id = public.current_app_user());
 
 create policy student_guardians_admin_write on public.student_guardians
-  for all to authenticated
+  for all to app_api
   using (public.is_admin())
   with check (public.is_admin());
 
--- Reference data: any signed-in user reads it; only admins change it.
+-- Reference data: any signed-in app user with a role reads it; only admins change it.
 do $$
 declare
   t text;
@@ -365,11 +322,11 @@ begin
   foreach t in array array['academic_years', 'terms', 'stages', 'levels', 'tracks', 'subjects', 'level_subjects']
   loop
     execute format(
-      'create policy %I on public.%I for select to authenticated using (true)',
+      'create policy %I on public.%I for select to app_api using (public.current_app_role() is not null)',
       t || '_select_signed_in', t
     );
     execute format(
-      'create policy %I on public.%I for all to authenticated using (public.is_admin()) with check (public.is_admin())',
+      'create policy %I on public.%I for all to app_api using (public.is_admin()) with check (public.is_admin())',
       t || '_admin_write', t
     );
   end loop;

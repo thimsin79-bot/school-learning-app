@@ -1,7 +1,8 @@
-// Phase 1 checks: seed hours and Row Level Security for each role.
-// Runs the real migration and seed on PGlite (PostgreSQL in Node).
-// A small stub of Supabase's auth schema is created first, because Supabase
-// provides auth.users and auth.uid() and this project does not.
+// Data layer checks: seed hours and Row Level Security for each role.
+// Runs the real migration and seed on PGlite (PostgreSQL in Node). A stub of
+// neon_auth."user" is created first, because Neon Auth manages that table.
+// The app's queries run as role app_api, with app.user_id set per request
+// the same way the Neon Function will set it.
 // Run with: npm test
 
 import { test, before, after } from 'node:test';
@@ -15,12 +16,14 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const migration = readFileSync(join(root, 'supabase/migrations/20261228000000_phase1_core.sql'), 'utf8');
 const seed = readFileSync(join(root, 'supabase/seed.sql'), 'utf8');
 
-// Made-up test users. No real student data.
+// Made-up test users. No real people.
 const ADMIN = '00000000-0000-0000-0000-000000000001';
 const PARENT = '00000000-0000-0000-0000-000000000002';
 const STUDENT_1 = '00000000-0000-0000-0000-000000000003';
 const STUDENT_2 = '00000000-0000-0000-0000-000000000004';
 const TEACHER = '00000000-0000-0000-0000-000000000005';
+const NO_ROLE = '00000000-0000-0000-0000-000000000006';
+const BANNED_ADMIN = '00000000-0000-0000-0000-000000000007';
 const STUDENT_ROW_1 = '10000000-0000-0000-0000-000000000001';
 const STUDENT_ROW_2 = '10000000-0000-0000-0000-000000000002';
 
@@ -29,38 +32,35 @@ let db;
 before(async () => {
   db = await PGlite.create();
 
-  // Supabase stubs
+  // Stub of the Neon Auth user table (columns used by the app)
   await db.exec(`
-    create schema auth;
-    create table auth.users (id uuid primary key, email text);
-    create function auth.uid() returns uuid
-      language sql stable
-      as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-    create role anon nologin;
-    create role authenticated nologin;
+    create schema neon_auth;
+    create table neon_auth."user" (
+      id uuid primary key,
+      email text unique,
+      name text,
+      role text not null default 'user',
+      banned boolean not null default false
+    );
   `);
 
   await db.exec(migration);
   await db.exec(seed);
 
-  // Create made-up auth users. The trigger creates each profile as 'student'.
   await db.exec(`
-    insert into auth.users (id, email) values
-      ('${ADMIN}', 'admin@test.invalid'),
-      ('${PARENT}', 'parent@test.invalid'),
-      ('${STUDENT_1}', 'student1@test.invalid'),
-      ('${STUDENT_2}', 'student2@test.invalid'),
-      ('${TEACHER}', 'teacher@test.invalid');
-  `);
-  // Set roles as the database owner (no auth.uid(), so the role guard lets it through).
-  await db.exec(`
-    update public.profiles set role = 'admin' where id = '${ADMIN}';
-    update public.profiles set role = 'parent' where id = '${PARENT}';
-    update public.profiles set role = 'teacher' where id = '${TEACHER}';
-    insert into public.students (id, student_code, full_name_km, full_name_en, profile_id) values
+    insert into neon_auth."user" (id, email, name, role, banned) values
+      ('${ADMIN}', 'admin@test.invalid', 'Test Admin', 'admin', false),
+      ('${PARENT}', 'parent@test.invalid', 'Test Parent', 'parent', false),
+      ('${STUDENT_1}', 'student1@test.invalid', 'Test Student One', 'student', false),
+      ('${STUDENT_2}', 'student2@test.invalid', 'Test Student Two', 'student', false),
+      ('${TEACHER}', 'teacher@test.invalid', 'Test Teacher', 'teacher', false),
+      ('${NO_ROLE}', 'norole@test.invalid', 'Test No Role', 'user', false),
+      ('${BANNED_ADMIN}', 'banned@test.invalid', 'Test Banned Admin', 'admin', true);
+
+    insert into public.students (id, student_code, full_name_km, full_name_en, auth_user_id) values
       ('${STUDENT_ROW_1}', 'TEST-0001', 'សិស្សសាកល្បង ១', 'Test Student One', '${STUDENT_1}'),
       ('${STUDENT_ROW_2}', 'TEST-0002', 'សិស្សសាកល្បង ២', 'Test Student Two', '${STUDENT_2}');
-    insert into public.student_guardians (student_id, parent_profile_id, relationship)
+    insert into public.student_guardians (student_id, parent_user_id, relationship)
       values ('${STUDENT_ROW_1}', '${PARENT}', 'parent');
   `);
 });
@@ -69,20 +69,17 @@ after(async () => {
   await db?.close();
 });
 
-// Run a query as a given user. 'anon' means no user id.
+// Run a query as the app (role app_api) for a given user.
+// userId null means no signed-in user.
 async function as(userId, sql, params = []) {
   await db.exec('reset role');
-  if (userId === 'anon') {
-    await db.exec(`set role anon; select set_config('request.jwt.claim.sub', '', false);`);
-  } else {
-    await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [userId]);
-    await db.exec('set role authenticated');
-  }
+  await db.query(`select set_config('app.user_id', $1, false)`, [userId ?? '']);
+  await db.exec('set role app_api');
   try {
     return await db.query(sql, params);
   } finally {
     await db.exec('reset role');
-    await db.query(`select set_config('request.jwt.claim.sub', '', false)`);
+    await db.query(`select set_config('app.user_id', '', false)`);
   }
 }
 
@@ -162,12 +159,17 @@ test('admin sees every student and guardian link', async () => {
   assert.equal(g.rows.length, 1);
 });
 
-test('admin can create a student', async () => {
+test('admin can create and remove a student', async () => {
   await as(ADMIN, `insert into public.students (student_code, full_name_km)
                    values ('TEST-0003', 'សិស្សសាកល្បង ៣')`);
   const { rows } = await db.query(`select count(*)::int as n from public.students`);
   assert.equal(rows[0].n, 3);
   await db.exec(`delete from public.students where student_code = 'TEST-0003'`);
+});
+
+test('a banned admin sees nothing', async () => {
+  const { rows } = await as(BANNED_ADMIN, 'select id from public.students');
+  assert.equal(rows.length, 0);
 });
 
 // ---------------------------------------------------------------------------
@@ -185,42 +187,25 @@ test('student cannot read another student by id', async () => {
   assert.equal(rows.length, 0);
 });
 
-test('student cannot see another student profile', async () => {
-  const { rows } = await as(STUDENT_1,
-    'select id from public.profiles where id = $1', [STUDENT_2]);
-  assert.equal(rows.length, 0);
-});
-
-test('student sees only their own profile', async () => {
-  const { rows } = await as(STUDENT_1, 'select id from public.profiles');
-  assert.deepEqual(rows.map((r) => r.id), [STUDENT_1]);
-});
-
-test('student cannot change their own role', async () => {
+test('the app role cannot read Neon Auth users directly', async () => {
   await assert.rejects(
-    as(STUDENT_1, `update public.profiles set role = 'admin' where id = $1`, [STUDENT_1]),
-    /Only an admin can change a role/
+    as(STUDENT_1, 'select id from neon_auth."user"'),
+    /permission denied/
   );
-  const { rows } = await db.query(`select role from public.profiles where id = $1`, [STUDENT_1]);
+});
+
+test('the app role cannot change a role in Neon Auth', async () => {
+  await assert.rejects(
+    as(STUDENT_1, `update neon_auth."user" set role = 'admin' where id = $1`, [STUDENT_1]),
+    /permission denied/
+  );
+  const { rows } = await db.query(`select role from neon_auth."user" where id = $1`, [STUDENT_1]);
   assert.equal(rows[0].role, 'student');
 });
 
-test('student cannot activate or deactivate a profile', async () => {
-  await assert.rejects(
-    as(STUDENT_1, `update public.profiles set active = false where id = $1`, [STUDENT_1]),
-    /Only an admin can change a role/
-  );
-});
-
-test('student can update their own name', async () => {
+test('student cannot update another student', async () => {
   const res = await as(STUDENT_1,
-    `update public.profiles set full_name_en = 'Test Student One' where id = $1`, [STUDENT_1]);
-  assert.equal(res.affectedRows, 1);
-});
-
-test('student cannot update another student profile', async () => {
-  const res = await as(STUDENT_1,
-    `update public.profiles set full_name_en = 'Hacked' where id = $1`, [STUDENT_2]);
+    `update public.students set full_name_en = 'Hacked' where id = $1`, [STUDENT_ROW_2]);
   assert.equal(res.affectedRows, 0);
 });
 
@@ -259,8 +244,8 @@ test('parent cannot see an unlinked student', async () => {
 });
 
 test('parent sees their own guardian link only', async () => {
-  const { rows } = await as(PARENT, 'select parent_profile_id from public.student_guardians');
-  assert.deepEqual(rows.map((r) => r.parent_profile_id), [PARENT]);
+  const { rows } = await as(PARENT, 'select parent_user_id from public.student_guardians');
+  assert.deepEqual(rows.map((r) => r.parent_user_id), [PARENT]);
 });
 
 test('parent cannot create or edit a student', async () => {
@@ -272,55 +257,37 @@ test('parent cannot create or edit a student', async () => {
 });
 
 // ---------------------------------------------------------------------------
-// RLS: teacher (no class access until Phase 2)
+// RLS: teacher (no class access until Phase 2), no role, and no user
 // ---------------------------------------------------------------------------
 
-test('teacher sees no students yet and only their own profile', async () => {
-  const s = await as(TEACHER, 'select id from public.students');
+test('teacher sees no students yet', async () => {
+  const { rows } = await as(TEACHER, 'select id from public.students');
+  assert.equal(rows.length, 0);
+});
+
+test('a signed-in account with no app role sees nothing', async () => {
+  const s = await as(NO_ROLE, 'select id from public.students');
   assert.equal(s.rows.length, 0);
-  const p = await as(TEACHER, 'select id from public.profiles');
-  assert.deepEqual(p.rows.map((r) => r.id), [TEACHER]);
+  const l = await as(NO_ROLE, 'select id from public.levels');
+  assert.equal(l.rows.length, 0);
+});
+
+test('a request with no signed-in user sees nothing', async () => {
+  const s = await as(null, 'select id from public.students');
+  assert.equal(s.rows.length, 0);
+  const l = await as(null, 'select id from public.levels');
+  assert.equal(l.rows.length, 0);
 });
 
 // ---------------------------------------------------------------------------
-// RLS: anonymous visitor
+// Account changes
 // ---------------------------------------------------------------------------
 
-test('anonymous visitor cannot read students or profiles', async () => {
-  await assert.rejects(as('anon', 'select id from public.students'), /permission denied/);
-  await assert.rejects(as('anon', 'select id from public.profiles'), /permission denied/);
-});
-
-test('anonymous visitor cannot read school structure', async () => {
-  await assert.rejects(as('anon', 'select id from public.levels'), /permission denied/);
-});
-
-// ---------------------------------------------------------------------------
-// Account lifecycle
-// ---------------------------------------------------------------------------
-
-test('admin can change another user role', async () => {
-  const res = await as(ADMIN, `update public.profiles set role = 'teacher' where id = $1`, [STUDENT_2]);
-  assert.equal(res.affectedRows, 1);
-  const { rows } = await db.query(`select role from public.profiles where id = $1`, [STUDENT_2]);
-  assert.equal(rows[0].role, 'teacher');
-  await db.exec(`update public.profiles set role = 'student' where id = '${STUDENT_2}'`);
-});
-
-test('a deactivated admin loses admin access', async () => {
-  await db.exec(`update public.profiles set active = false where id = '${ADMIN}'`);
-  try {
-    const { rows } = await as(ADMIN, 'select id from public.students');
-    assert.equal(rows.length, 0);
-  } finally {
-    await db.exec(`update public.profiles set active = true where id = '${ADMIN}'`);
-  }
-});
-
-test('a new auth user gets a student profile automatically', async () => {
-  const id = '00000000-0000-0000-0000-000000000099';
-  await db.exec(`insert into auth.users (id, email) values ('${id}', 'new@test.invalid')`);
-  const { rows } = await db.query(`select role, active from public.profiles where id = $1`, [id]);
-  assert.equal(rows[0].role, 'student');
-  assert.equal(rows[0].active, true);
+test('a role change takes effect on the next request', async () => {
+  await db.exec(`update neon_auth."user" set role = 'teacher' where id = '${STUDENT_2}'`);
+  const seen = await as(STUDENT_2, 'select id from public.students');
+  assert.equal(seen.rows.length, 0, 'teacher has no student access yet');
+  await db.exec(`update neon_auth."user" set role = 'student' where id = '${STUDENT_2}'`);
+  const back = await as(STUDENT_2, 'select id from public.students');
+  assert.equal(back.rows.length, 1);
 });
