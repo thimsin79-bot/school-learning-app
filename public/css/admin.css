@@ -1,0 +1,245 @@
+/* Admin page. The student list is drawn like a class register: ruled lines,
+   a red margin and a roll number. Colours match the login page. */
+@import url('fonts.css');
+
+:root {
+  --uniform: #17408b;
+  --uniform-deep: #0f2e68;
+  --chalk-yellow: #ffd25a;
+  --ink: #14213d;
+  --ink-soft: #4a5a78;
+  --page: #ffffff;
+  --field: #edf3fb;
+  --rule: #c9d8ee;         /* printed lines of the register */
+  --margin-red: #e58a8a;   /* margin line of the register */
+  --error: #b3261e;
+  --row: 3.5rem;
+  --margin-at: 3.5rem;
+  --gutter: clamp(1rem, 4vw, 2.5rem);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  font-family: 'Noto Sans Khmer', 'Khmer OS', 'Leelawadee UI', 'Segoe UI', sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.7;
+  color: var(--ink);
+  background: var(--page);
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:is(a, button, input):focus-visible {
+  outline: 3px solid var(--chalk-yellow);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--uniform-deep);
+}
+
+h1, h2 {
+  margin: 0;
+  font-family: 'Moul', 'Khmer OS Muol Light', 'Noto Sans Khmer', sans-serif;
+  font-weight: 400;
+  line-height: 2;
+}
+h1 { font-size: 1.0625rem; }
+h2 { font-size: 1.1875rem; color: var(--uniform); }
+:lang(en) :is(h1, h2) { font-family: inherit; font-weight: 700; line-height: 1.4; }
+:lang(en) h1 { font-size: 1.1875rem; }
+:lang(en) h2 { font-size: 1.375rem; }
+
+/* Top bar */
+.bar { color: #fff; background: var(--uniform); }
+.bar-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 clamp(0.5rem, 3vw, 1.5rem);
+  max-width: 84rem;
+  margin: 0 auto;
+  padding: 0.5rem var(--gutter);
+}
+.bar h1 { flex: 1 1 100%; }
+.bar button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.5rem;
+  border: 0;
+  background: none;
+  color: #fff;
+}
+.lang { display: flex; margin-left: -0.5rem; }
+.lang .active {
+  color: var(--chalk-yellow);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.4em;
+}
+.lang { flex: none; }
+.account { flex: 1 1 0; display: flex; align-items: center; justify-content: flex-end; gap: 0.75rem; min-width: 0; }
+.account p { margin: 0; min-width: 0; line-height: 1.4; overflow-wrap: anywhere; }
+.account span { display: none; color: #d5e0f5; } /* no room on phones */
+.bar #logout-btn { flex: none; padding: 0 0.875rem; border: 1px solid #9fb6e0; border-radius: 6px; white-space: nowrap; }
+.bar #logout-btn:hover { background: var(--uniform-deep); }
+/* Until the role is confirmed there is no account to show. */
+body:has(#content[hidden]) .account { visibility: hidden; }
+
+/* Phone and tablet: links to the two parts of the page */
+.jump {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  background: var(--page);
+  border-bottom: 1px solid var(--rule);
+}
+.jump a {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  padding: 0 0.5rem;
+  text-align: center;
+  font-weight: 600;
+  color: var(--uniform);
+  text-decoration: none;
+}
+.jump a + a { border-left: 1px solid var(--rule); }
+.jump a:hover { background: var(--field); }
+#register, #create { scroll-margin-top: 49px; }
+
+/* Register */
+.register { min-width: 0; padding: 1.25rem var(--gutter) 2.5rem; }
+.register-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 0.5rem; }
+.count { font-size: 1.375rem; font-weight: 700; color: var(--uniform); }
+.sheet {
+  position: relative;
+  min-height: calc(var(--row) * 5 + 2px);
+  border-top: 2px solid var(--uniform);
+  background: repeating-linear-gradient(transparent 0 calc(var(--row) - 1px), var(--rule) calc(var(--row) - 1px) var(--row));
+}
+.sheet::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 var(--margin-at);
+  border-left: 1px solid var(--margin-red);
+}
+/* With students, each row draws its own line, so long names may wrap. */
+.sheet:has(li) { min-height: 0; background: none; }
+.sheet ol { margin: 0; padding: 0; list-style: none; counter-reset: roll; }
+.sheet li {
+  counter-increment: roll;
+  display: grid;
+  grid-template-columns: var(--margin-at) minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: var(--row);
+  padding: 0.375rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+.sheet li::before { content: counter(roll, khmer); padding-right: 0.75rem; text-align: right; color: var(--ink-soft); }
+:lang(en) .sheet li::before { content: counter(roll); }
+.sheet li strong { padding-left: 0.875rem; font-weight: 600; overflow-wrap: anywhere; }
+.sheet li span { padding-left: 1rem; color: var(--ink-soft); }
+#status { margin: 0; padding: 0 0 0 calc(var(--margin-at) + 0.875rem); line-height: var(--row); }
+#status:empty { display: none; }
+#retry-btn {
+  height: 44px;
+  margin: 6px 0 0 calc(var(--margin-at) + 0.875rem);
+  padding: 0 1rem;
+  border: 1px solid var(--uniform);
+  border-radius: 6px;
+  background: var(--page);
+  font-weight: 600;
+  color: var(--uniform);
+}
+
+/* Create account */
+.create { padding: 1.25rem var(--gutter) 2.5rem; background: var(--field); }
+#create-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1.125rem 2rem;
+  align-items: start;
+}
+#create-form h2, .submit { grid-column: 1 / -1; }
+.field { min-width: 0; margin: 0; padding: 0; border: 0; }
+div.field > label:not(.check), legend { display: block; padding: 0; margin-bottom: 0.25rem; font-weight: 600; }
+.field > input {
+  display: block;
+  width: 100%;
+  height: 3.25rem;
+  padding: 0 0.875rem;
+  border: 0;
+  border-bottom: 2px solid var(--ink-soft);
+  border-radius: 6px 6px 0 0;
+  background: var(--page);
+}
+.field > input:focus { border-bottom-color: var(--uniform); }
+.hint { margin: 0.375rem 0 0; font-size: 0.9375rem; line-height: 1.5; color: var(--ink-soft); }
+
+.roles { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.roles label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 6px;
+  background: var(--page);
+  line-height: 1.4;
+  cursor: pointer;
+}
+.roles label:has(:checked) { background: var(--uniform); color: #fff; font-weight: 600; }
+.roles input, .check input { flex: none; width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--uniform); }
+.roles input:checked { accent-color: var(--chalk-yellow); }
+.check { display: inline-flex; align-items: center; gap: 0.625rem; min-height: 44px; cursor: pointer; }
+
+#create-btn {
+  width: 100%;
+  min-height: 3.25rem;
+  border: 0;
+  border-radius: 6px;
+  background: var(--uniform);
+  font-weight: 700;
+  color: #fff;
+}
+#create-btn:hover { background: var(--uniform-deep); }
+#create-btn:disabled { opacity: 0.65; cursor: progress; }
+.result { min-height: 3.4em; margin: 0.75rem 0 0; overflow-wrap: anywhere; }
+.result .error { color: var(--error); }
+
+@media (min-width: 640px) {
+  .bar h1 { flex: 1 1 auto; }
+  .bar-inner { flex-wrap: nowrap; }
+  .account { flex: 0 1 auto; }
+  .account span { display: inline; }
+}
+
+/* Wide screens: register on the left, form always in reach on the right */
+@media (min-width: 960px) {
+  .jump { display: none; }
+  #register, #create { scroll-margin-top: 0; }
+  .desk {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 25rem;
+    align-items: start;
+    gap: 2.5rem;
+    max-width: 84rem;
+    margin: 0 auto;
+    padding: 1.25rem var(--gutter) 3rem;
+  }
+  .register { padding: 0.75rem 0 0; }
+  .create { padding: 0.75rem 1.5rem 1rem; border-radius: 8px; }
+  #create-form { row-gap: 0.875rem; }
+  .field > input { height: 2.875rem; }
+  h1 { font-size: 1.1875rem; }
+  h2 { font-size: 1.375rem; }
+}
+/* Stick only when the whole form fits, so its button is never cut off. */
+@media (min-width: 960px) and (min-height: 860px) {
+  .create { position: sticky; top: 1.5rem; }
+}

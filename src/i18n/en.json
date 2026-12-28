@@ -32,7 +32,6 @@
   "create_title": "Create account",
   "create_name": "Full name",
   "create_role": "Role",
-  "create_choose_role": "Choose a role",
   "create_username_hint": "3 to 30 characters: a-z, 0-9, and . _ - between them",
   "create_password_hint": "At least 10 characters",
   "create_show_password": "Show password",

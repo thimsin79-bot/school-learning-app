@@ -12,6 +12,12 @@ let statusKey = 'loading';
 function render() {
   byId('status').textContent = statusKey ? dict[statusKey] : '';
   byId('retry-btn').hidden = statusKey !== 'error_data';
+  const count = byId('student-count'); // admin page only
+  if (count) {
+    const total = students?.length ? String(students.length) : '';
+    // Not every browser has Khmer number data, so map the digits here.
+    count.textContent = currentLang() === 'km' ? total.replace(/\d/g, (d) => '០១២៣៤៥៦៧៨៩'[d]) : total;
+  }
   const list = byId('students');
   list.replaceChildren(...(students ?? []).map((s) => {
     const item = document.createElement('li');
