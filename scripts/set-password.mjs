@@ -10,8 +10,9 @@ import pg from 'pg';
 import { LOGIN_DOMAIN } from '../src/config.js';
 
 const PROJECT_ID = 'fragrant-brook-13902987';
-const MIN_LENGTH = 10;
 const [user, branch = 'main'] = process.argv.slice(2);
+// Short passwords are only for made-up accounts on the test branch.
+const MIN_LENGTH = branch === 'dev-data' ? 5 : 10;
 
 function fail(message) {
   console.error(message);
