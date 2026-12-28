@@ -86,6 +86,8 @@
   "hours_short": "hours",
   "no_subjects": "This level has no subjects yet.",
   "add_to_level": "Add subject to this level",
+  "name_shared": "This name is shared. A change also shows in:",
+  "other_subjects": "Subjects of other levels",
   "new_subject": "Create new subject",
   "edit_subject": "Edit subject",
   "remove_from_level": "Remove from this level",

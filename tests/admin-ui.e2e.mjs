@@ -154,8 +154,10 @@ try {
 
   // Subjects and hours
   await go('subjects');
+  await press('វិទ្យាល័យ', '#list');
   await setByText('#place', 'ថ្នាក់ទី១២ វិទ្យាសាស្ត្រ');
   check('subjects: Grade 12 Science has 40 hours', (await page.$eval('#list .count', (e) => e.textContent)).startsWith('៤០'));
+  await press('បឋមសិក្សា', '#list');
   await setByText('#place', 'ថ្នាក់ទី១');
   await press('បង្កើតមុខវិជ្ជាថ្មី', '#list');
   await set('code', 'PGTEST'); await set('name_km', 'តេស្ត'); await set('name_en', 'Test');

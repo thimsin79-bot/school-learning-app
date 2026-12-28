@@ -144,6 +144,7 @@ try {
   await admin.reload();
   await ready(admin);
   await go(admin, 'subjects');
+  await admin.evaluate(() => [...document.querySelectorAll('.pages button')].find((b) => b.textContent === 'អនុវិទ្យាល័យ').click());
   await choose(admin, '#place', 'ថ្នាក់ទី៧');
   await pressRow(admin, 'MATH', 'button.pick');
   await admin.waitForSelector('#panel [name=max_score]');

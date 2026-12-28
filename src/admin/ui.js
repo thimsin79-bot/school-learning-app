@@ -51,8 +51,10 @@ export function el(tag, props = {}, ...children) {
   return node;
 }
 
+// options: [value, label], or { label, options } for a titled group.
 export function select(props, options, value) {
-  const node = el('select', props, options.map(([v, label]) => el('option', { value: v }, label)));
+  const one = ([v, label]) => el('option', { value: v }, label);
+  const node = el('select', props, options.map((o) => (Array.isArray(o) ? one(o) : el('optgroup', { label: o.label }, o.options.map(one)))));
   node.value = value ?? '';
   return node;
 }

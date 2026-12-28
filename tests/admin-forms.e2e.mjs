@@ -224,6 +224,7 @@ try {
     }
     await page.setViewport({ width: 1366, height: 768 });
   };
+  await press('វិទ្យាល័យ');
   await measure('#place');
   await press('បង្កើតមុខវិជ្ជាថ្មី');
   await type('code', 'PGFORM'); await type('name_km', 'តេស្ត ទម្រង់'); await type('name_en', 'PGF subject');
