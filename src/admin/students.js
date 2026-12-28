@@ -3,13 +3,13 @@ import { api, apiGet } from '../api.js';
 import { decodeFile, readStudents, TEMPLATE } from '../csv.js';
 import { addCopyButton, detailFields, drawRoster, splitDetails } from '../teacher/roster.js';
 import { printRoster } from '../teacher/print.js';
-import { app, button, byId, canLeave, day, el, errorKey, form, nameOf, num, pick, register, remove, save, select, t, userOption, usersWithRole } from './ui.js';
+import { app, button, byId, canLeave, day, el, errorKey, form, levelTracks, nameOf, num, pick, register, remove, save, select, t, userOption, usersWithRole } from './ui.js';
 
 export const needsYear = true;
 export let wide = true; // the list and the form are separate pages, each over the whole width
 let students = [];
 let classes = [];
-let filter = 'all'; // all, none, or a class id
+let filter = 'all'; // all, none, a class id, or "levelId|trackId"
 let search = '';
 let mode = { type: 'students' }; // students, add, edit { id, from }, list, import { classId, rows, report }
 let toImport = false;
@@ -45,10 +45,15 @@ export async function load() {
     apiGet(`/years/${app.yearId}/students`),
     apiGet(`/years/${app.yearId}/classes`),
   ]);
-  if (!['all', 'none'].includes(filter) && !byId(classes, filter)) filter = 'all';
+  if (!['all', 'none'].includes(filter) && !byId(classes, filter) && !classes.some((c) => placeKey(c) === filter)) filter = 'all';
   if (mode.type === 'edit' && !byId(students, mode.id)) setMode({ type: 'students' }); // not in this year
 }
 
+// Used by the main menu.
+export function showLevel(value) {
+  filter = value;
+  search = '';
+}
 // Used by the classes page.
 export function showClass(id) {
   if (!canLeave()) return;
@@ -78,9 +83,15 @@ export function render(left, panel) {
 
 const classOptions = () => classes.map((c) => [c.id, c.name]);
 
-const inFilter = () => students.filter((s) => filter === 'all' || (filter === 'none' ? !s.class_id : s.class_id === filter));
+const placeKey = (c) => `${c.level_id}|${c.track_id}`;
+const inFilter = () => students.filter((s) => {
+  if (filter === 'all') return true;
+  const klass = byId(classes, s.class_id);
+  return filter === 'none' ? !s.class_id : s.class_id === filter || (klass && placeKey(klass) === filter);
+});
+const levelOptions = () => levelTracks().filter((p) => classes.some((c) => placeKey(c) === p.value)).map((p) => [p.value, p.label]);
 const classChooser = () => select({ 'aria-label': t('class'), onchange: (e) => { filter = e.target.value; app.redraw(); } },
-  [['all', t('all_classes')], ['none', t('no_class')], ...classOptions()], filter);
+  [['all', t('all_classes')], ['none', t('no_class')], ...levelOptions(), ...classOptions()], filter);
 
 // Every column of the school's list, one table for each class.
 function renderList(left, panel) {
@@ -108,7 +119,7 @@ function renderStudents(left, panel) {
       classChooser(),
       button('add_student', () => openForm({ type: 'add' })),
       button('student_list', () => pick(() => setMode({ type: 'list' }))),
-      button('import_students', () => pick(() => setMode({ type: 'import', classId: ['all', 'none'].includes(filter) ? '' : filter }))),
+      button('import_students', () => pick(() => setMode({ type: 'import', classId: byId(classes, filter)?.id ?? '' }))),
     ],
     items: shown.map((s) => ({
       title: nameOf(s),

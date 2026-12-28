@@ -466,3 +466,23 @@ form:has([name='role']):not(:has([name='role'][value='teacher']:checked)) .stage
 @media (min-width: 960px) and (max-width: 1099px) {
   .create:has(.home) { max-height: calc(100vh - 190px); }
 }
+
+/* Main menu: one row for each grade level, with its functions */
+.stage { margin-top: 1.5rem; }
+.register .stage h3 { margin: 0; padding-bottom: 0.375rem; border-bottom: 2px solid var(--uniform); }
+.grades { margin: 0; padding: 0; list-style: none; }
+.grades li { display: grid; gap: 0.375rem 1.5rem; padding: 0.625rem 0; border-bottom: 1px solid var(--rule); }
+.grade strong { display: block; line-height: 1.5; }
+.grade small { font-size: 0.9375rem; color: var(--ink-soft); }
+.functions { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 0.5rem; }
+.stage > .functions { margin-top: 0.625rem; }
+.functions > * { display: grid; place-items: center; min-height: 44px; padding: 0.25rem 0.5rem; border-radius: 6px; line-height: 1.4; text-align: center; }
+.functions a { background: var(--field); font-weight: 600; color: var(--uniform); text-decoration: none; }
+.functions a:hover { background: var(--uniform); color: #fff; }
+.functions .off { color: var(--ink-soft); }
+@media (min-width: 960px) {
+  .grades li { grid-template-columns: 13rem minmax(0, 1fr); column-gap: 1rem; align-items: center; }
+  .functions { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .functions > * { padding-inline: 0.125rem; font-size: clamp(0.9375rem, 1.3vw, 1.0625rem); }
+  .stage > .functions { padding-left: 14rem; }
+}

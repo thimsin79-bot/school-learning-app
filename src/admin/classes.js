@@ -6,8 +6,16 @@ import { openImport, showClass } from './students.js';
 export const needsYear = true;
 let classes = [];
 let selected = null;
+let level = 'all'; // all, or "levelId|trackId"
 let subjects = [];
 let lastTeacher = null; // subject whose teacher was just changed: { id, key, error }
+
+const placeKey = (c) => `${c.level_id}|${c.track_id}`;
+// Used by the main menu.
+export function showLevel(value) {
+  level = value;
+  selected = null;
+}
 
 export async function load() {
   classes = await apiGet(`/years/${app.yearId}/classes`);
@@ -21,8 +29,14 @@ export function render(left, panel) {
   left.append(...register({
     title: t('classes'),
     empty: t('no_classes'),
-    tools: [button('add_class', () => pick(() => { selected = null; }))],
-    items: classes.map((c) => ({
+    tools: [select({ id: 'class-level', class: 'level', 'aria-label': t('level'), onchange: (e) => {
+      if (!canLeave()) { app.redraw(); return; }
+      app.notice = null;
+      showLevel(e.target.value);
+      app.redraw();
+    } }, [['all', t('all_levels')], ...levelTracks().map((p) => [p.value, p.label])], level),
+    button('add_class', () => pick(() => { selected = null; }))],
+    items: classes.filter((c) => level === 'all' || placeKey(c) === level).map((c) => ({
       title: c.name,
       note: [placeOf(c), byId(app.setup.users, c.homeroom_teacher_id)?.name].filter(Boolean).join(', '),
       code: people(c.students),
@@ -53,12 +67,13 @@ export function render(left, panel) {
       title: t('add_class'),
       serverErrors: { duplicate: ['name'], wrong_stage: ['homeroom_teacher_id'] },
       fields: [
-        { name: 'place', label: t('level'), type: 'select', required: true, options: [['', t('choose')], ...levelTracks().map((p) => [p.value, p.label])] },
+        { name: 'place', label: t('level'), type: 'select', required: true, value: level === 'all' ? '' : level, options: [['', t('choose')], ...levelTracks().map((p) => [p.value, p.label])] },
         name, homeroom,
       ],
       onSubmit: (v) => save(async () => {
         const [level_id, track_id] = v.place.split('|');
         await api('POST', '/classes', { academic_year_id: app.yearId, level_id, track_id, name: v.name, homeroom_teacher_id: v.homeroom_teacher_id });
+        if (level !== v.place) level = 'all'; // the new class must be in the list
         return v.name;
       }, 'class_added'),
     }));

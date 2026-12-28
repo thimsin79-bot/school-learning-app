@@ -8,6 +8,12 @@ let hours = [];
 let place = null; // "levelId|trackId"
 let mode = { type: 'add' }; // add to level { subject_id }, new subject, or edit { id }
 
+// Used by the main menu.
+export function showLevel(value) {
+  place = value;
+  mode = { type: 'add' };
+}
+
 export async function load() {
   hours = await apiGet(`/years/${app.yearId}/hours`);
 }

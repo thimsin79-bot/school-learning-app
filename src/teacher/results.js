@@ -22,6 +22,9 @@ function periodsOf(klass) {
   ].map((p) => ({ ...p, key: keyOf(p.kind, p.term_id, p.month) }));
 }
 
+// Used by the main menu.
+export function showClass(id) { choice = { klass: id }; }
+
 export async function load() {
   loads += 1;
   const mine = loads;

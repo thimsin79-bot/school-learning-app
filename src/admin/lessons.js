@@ -17,6 +17,13 @@ let loads = 0; // ignores answers for a choice the user has moved on from
 
 const placeKey = (p) => `${p.level_id}|${p.track_id}`;
 
+// Used by the main menu. The first subject of the level is chosen.
+export function showLevel(value) {
+  const [level_id, track_id] = value.split('|');
+  place = { level_id, track_id };
+  mode = { type: 'lesson' };
+}
+
 export async function load() {
   loads += 1;
   const mine = loads;
@@ -24,7 +31,8 @@ export async function load() {
   const allPlaces = await apiGet('/places');
   if (mine !== loads) return;
   places = allPlaces;
-  place = places.find((p) => place && placeKey(p) === placeKey(place) && p.subject_id === place.subject_id) ?? places[0] ?? null;
+  place = places.find((p) => place && placeKey(p) === placeKey(place) && p.subject_id === place.subject_id)
+    ?? places.find((p) => place && placeKey(p) === placeKey(place)) ?? places[0] ?? null;
   const newUnits = place ? await apiGet(`/places/${place.level_id}/${place.track_id}/${place.subject_id}/units`) : [];
   const wantsLesson = wanted.type === 'lesson' && wanted.id;
   const found = wantsLesson && newUnits.some((u) => byId(u.lessons, wanted.id));

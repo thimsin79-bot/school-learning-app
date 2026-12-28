@@ -15,6 +15,9 @@ const noteOf = (studentId) => `note-${studentId}`;
 const path = () => `/classes/${choice.klass}/attendance/${choice.date}`;
 const isOpen = (klass, date) => date >= klass.first_day && date <= klass.last_day;
 
+// Used by the main menu.
+export function showClass(id) { choice = { klass: id }; }
+
 export async function load() {
   loads += 1;
   const mine = loads;

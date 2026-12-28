@@ -32,6 +32,9 @@ function settle() {
 }
 const path = () => `/classes/${choice.klass}/scores/${choice.subject}/${choice.term}${choice.period === 'exam' ? '' : `/${choice.period}`}`;
 
+// Used by the main menu.
+export function showClass(id) { choice = { klass: id }; }
+
 export async function load() {
   loads += 1;
   const mine = loads;
