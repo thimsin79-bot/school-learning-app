@@ -11,3 +11,6 @@ supabase/.branches/
 .vercel/
 .neon
 *.log
+
+.vercel
+.env*
