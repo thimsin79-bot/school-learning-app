@@ -52,7 +52,7 @@ export function readScore(text, max) {
   return Number(plain);
 }
 
-function changedBy(row) {
+export function changedBy(row) {
   if (!row.changed_at) return '';
   const at = new Date(row.changed_at);
   const two = (n) => String(n).padStart(2, '0');

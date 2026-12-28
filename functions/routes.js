@@ -1,12 +1,13 @@
 // API routes. Each handler gets a database client that already runs as the
 // signed-in user, so Row Level Security applies to every query.
+import { ATTENDANCE_ROUTES } from './attendance.js';
 import { many, one } from './db.js';
 import { ApiError } from './errors.js';
 import { LESSON_ROUTES } from './lessons.js';
 import { RESULT_ROUTES } from './results.js';
 import { SCORE_ROUTES } from './scores.js';
 import { importStudents } from './student-import.js';
-import { date, isUuid, optionalText, optionalUuid, sex, studentCode, text, uuid } from './validate.js';
+import { date, isDate, isUuid, optionalText, optionalUuid, sex, studentCode, text, uuid } from './validate.js';
 
 // RLS already stops everyone else; this gives them a clear 403.
 const admin = (handler) => async (db, request) => {
@@ -407,9 +408,10 @@ const ROUTES = [
   ...LESSON_ROUTES,
   ...SCORE_ROUTES,
   ...RESULT_ROUTES,
+  ...ATTENDANCE_ROUTES,
 ];
 
-// Returns { handler, params } or null. ":month" matches 1 to 12, other names only a uuid.
+// Returns { handler, params } or null. ":month" matches 1 to 12, ":date" a real day, other names only a uuid.
 export function findRoute(method, pathname) {
   const parts = pathname.split('/').filter(Boolean);
   for (const [routeMethod, pattern, handler] of ROUTES) {
@@ -420,6 +422,7 @@ export function findRoute(method, pathname) {
     const fits = wanted.every((part, i) => {
       if (!part.startsWith(':')) return part === parts[i];
       params[part.slice(1)] = parts[i];
+      if (part === ':date') return isDate(parts[i]);
       return part === ':month' ? /^([1-9]|1[0-2])$/.test(parts[i]) : isUuid(parts[i]);
     });
     if (fits) return { handler, params };

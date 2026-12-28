@@ -28,6 +28,7 @@ async function cleanUp() {
   await db.query(`delete from score_audit where score_id in (select id from scores where assessment_id in (${sheets}))`);
   await db.query(`delete from scores where assessment_id in (${sheets})`);
   await db.query(`delete from assessments where id in (${sheets})`);
+  await db.query(`delete from attendance where class_id in (select id from classes where name like 'PGS %')`);
   await db.query(`delete from students where student_code like 'PGS-%'`);
   await db.query(`delete from classes where name like 'PGS %'`);
   await db.query(`delete from academic_years where name like 'PGS %'`);
@@ -96,7 +97,7 @@ async function layout(page, name) {
       const seen = [...document.querySelectorAll('body *')].filter((e) => e.getClientRects().length && !e.closest('.tabs, thead, .averages table'));
       const tell = (list) => list.slice(0, 3).map((e) => `${e.tagName}.${e.className} ${e.textContent.slice(0, 20)}`);
       const out = seen.filter((e) => e.getBoundingClientRect().right > width + 1 || e.getBoundingClientRect().left < -1);
-      const small = seen.filter((e) => e.matches('button, select, .score input') && e.getBoundingClientRect().height < 43.5);
+      const small = seen.filter((e) => e.matches('button, select, .score input, .mark input') && e.getBoundingClientRect().height < 43.5);
       const cut = seen.filter((e) => e.matches('button, h2, td, th, strong') && e.scrollWidth > e.clientWidth + 1 && e.clientWidth);
       return document.documentElement.scrollWidth > width || out.length || small.length || cut.length ? { out: tell(out), small: tell(small), cut: tell(cut) } : null;
     });
@@ -429,6 +430,78 @@ try {
   await home.click('#panel .danger');
   await home.waitForFunction(() => ![...document.querySelectorAll('#list li')].some((l) => l.textContent.includes('PGS-NEW')));
   check('homeroom: takes the student out; the student is kept', (await db.query(`select e.status from enrollments e join students s on s.id = e.student_id where s.student_code = 'PGS-NEW'`)).rows[0]?.status === 'left');
+
+  // Attendance: the homeroom teacher, today and an earlier day
+  await go(math, 'attendance');
+  check('attendance: a subject teacher has no class to take', await math.$('#panel form') === null && (await math.$eval('#list', (e) => e.textContent)).includes('គ្រូបន្ទុកថ្នាក់'));
+  await go(home, 'attendance');
+  await title(home, 'PGS 7A');
+  const marks = () => home.$$eval('.mark select', (l) => l.map((e) => e.value));
+  const caption = () => home.$eval('.attendance caption', (e) => e.textContent);
+  const setDay = (iso) => home.$eval('#att-date', (e, v) => { e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }, iso);
+  const openDay = async (iso) => {
+    await setDay(iso);
+    await title(home, iso.split('-').reverse().join('/').replace(/[0-9]/g, (d) => '០១២៣៤៥៦៧៨៩'[d]));
+    await ready(home);
+  };
+  const setMark = async (i, status, note = '') => {
+    await home.$$eval('.mark select', (l, n, v) => { l[n].value = v; l[n].dispatchEvent(new Event('change', { bubbles: true })); }, i, status);
+    const box = (await home.$$('.mark input'))[i];
+    await box.click({ count: 3 });
+    await home.keyboard.press('Backspace');
+    if (note) await box.type(note);
+  };
+  const today = await home.$eval('#att-date', (e) => e.value);
+  check('attendance: opens on today in Cambodia', today === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Phnom_Penh' }), today);
+  check('attendance: a new day says it is not taken', (await marks()).length === 10 && (await marks()).every((v) => v === 'present') && (await caption()).includes('មិនទាន់កត់'), await caption());
+  await layout(home, 'attendance new');
+  await setMark(0, 'permission', 'ឈឺ'); await setMark(1, 'absent'); await setMark(2, 'late');
+  home.agree = false;
+  home.asked = [];
+  await setDay('2026-12-01');
+  await new Promise((r) => { setTimeout(r, 300); });
+  check('attendance: changing the day with unsaved marks asks; "no" keeps them', home.asked.length === 1 && (await marks()).slice(0, 3).join() === 'permission,absent,late'
+    && await home.$eval('#att-date', (e) => e.value) === today, home.asked);
+  home.agree = true;
+  check('attendance: saved', !(await saved(home)).error);
+  await home.waitForFunction(() => document.querySelector('.attendance .month').textContent);
+  const taken = (await db.query(`select a.status, count(*)::int n from attendance a join classes c on c.id = a.class_id
+    where c.name = 'PGS 7A' group by 1 order by 1`)).rows.map((r) => r.status + r.n).join();
+  check('attendance: every student is saved, also those present', taken === 'absent1,late1,permission1,present7', taken);
+  check('attendance: totals of the day', await caption() === 'វត្តមាន ៧យឺត ១អវត្តមានមានច្បាប់ ១អវត្តមានឥតច្បាប់ ១', await caption());
+  check('attendance: who and when', (await home.$eval('.attendance tbody tr td:last-child', (e) => e.textContent)).startsWith('PGS home, '));
+  await layout(home, 'attendance');
+  await openDay('2026-12-01');
+  check('attendance: another day is new, the month counts stay', (await marks()).every((v) => v === 'present') && (await home.$eval('.attendance .month', (e) => e.textContent)) !== '');
+  await setDay('2027-08-01');
+  check('attendance: a day that has not come is refused', (await home.$eval('#att-date + .field-error', (e) => e.textContent)).includes('ថ្ងៃត្រូវនៅ'));
+  await openDay(today);
+  check('attendance: the same after opening again', (await marks()).slice(0, 4).join() === 'permission,absent,late,present' && await home.$eval('.mark input', (e) => e.value) === 'ឈឺ', await marks());
+
+  // Someone else changes the same row
+  await db.query(`update attendance set status = 'late' where student_id = (select id from students where student_code = 'PGS-02')`);
+  await setMark(1, 'permission');
+  const refusedMark = await saved(home);
+  await home.waitForFunction(() => document.querySelectorAll('.attendance .month')[1]?.textContent.includes('យឺត'));
+  check('attendance: a change by someone else is marked and the choice stays', refusedMark.error && (await marks())[1] === 'permission'
+    && await home.$$eval('.attendance tbody tr', (l) => l[1].querySelector('.field-error') !== null), refusedMark);
+  check('attendance: saving again works', !(await saved(home)).error
+    && (await db.query(`select 1 from attendance a join students s on s.id = a.student_id where s.student_code = 'PGS-02' and a.status = 'permission'`)).rowCount === 1);
+  await admin.reload();
+  await ready(admin);
+  await go(admin, 'attendance');
+  check('attendance: the admin has every class', (await admin.$$eval('#att-class option', (l) => l.map((o) => o.textContent))).join() === 'PGS 7A,PGS 8A');
+
+  // The student and the parent of PGS-01
+  for (const [name, page] of [['student', kid], ['parent', parent]]) {
+    await page.goto(`${BASE}/public/${name}/`);
+    await page.waitForSelector('a[href="#attendance"]');
+    await page.click('a[href="#attendance"]');
+    await page.waitForFunction(() => document.querySelectorAll('.results li').length === 2);
+    const text = await page.$eval('#content', (e) => e.textContent);
+    check(`${name}: own attendance with the note`, text.includes('ឈឺ') && text.includes('មានច្បាប់១ ថ្ងៃ') && text.includes('ឥតច្បាប់០ ថ្ងៃ'), text);
+    await layout(page, `${name} attendance`);
+  }
 
   // Stages of a teacher
   await go(admin, 'accounts');

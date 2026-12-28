@@ -31,6 +31,9 @@ const DB_ERRORS = {
   SC009: [409, 'status_changed'],
   SC010: [409, 'not_complete'],
   SC011: [400, 'score_needed'],
+  // Raised by the attendance rules.
+  AT001: [400, 'day_closed'],
+  AT002: [400, 'day_closed'],
   // Raised by the teacher rules.
   TR001: [400, 'wrong_stage'],
   TR002: [409, 'stage_in_use'],

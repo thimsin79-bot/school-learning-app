@@ -3,7 +3,7 @@
 import { requireRole, signOut } from '../auth.js';
 import { api, apiGet } from '../api.js';
 import { applyLang, currentLang } from '../i18n.js';
-import { app, byId, el, errorKey, nameOf, num, t } from '../admin/ui.js';
+import { app, byId, day, el, errorKey, nameOf, num, t } from '../admin/ui.js';
 
 const role = document.body.dataset.role;
 const YOUNG = ['K1', 'K2', 'K3', 'G1', 'G2']; // big pictures and buttons, little text
@@ -13,6 +13,7 @@ let learner = null;
 let lessons = [];
 let lesson = null;
 let results = []; // published results of the learner, newest first
+let attendance = null; // { counts, days } of the learner this year
 let state = 'loading'; // loading, ready, or an error key
 let turn = 0;
 
@@ -46,6 +47,7 @@ function draw() {
   else if (view === 'lesson' && lesson) root.replaceChildren(...lessonView());
   else if (view === 'subject' && lessons.some((l) => l.subject_id === id)) root.replaceChildren(...subjectView(id));
   else if (view === 'results') root.replaceChildren(...resultsView());
+  else if (view === 'attendance') root.replaceChildren(...attendanceView());
   else root.replaceChildren(...homeView());
 }
 
@@ -60,6 +62,7 @@ function homeView() {
       ? `${t('class')} ${learner.class_name}${lessons.length ? `, ${t('lessons_done')} ${num(doneOf(lessons))}/${num(lessons.length)}` : ''}`
       : t('no_class_yet')),
     results.length > 0 && el('a', { class: 'plain results-link', href: '#results' }, t('results')),
+    taken() > 0 && el('a', { class: 'plain results-link', href: '#attendance' }, t('attendance')),
     learner.class_name && !lessons.length && el('p', { class: 'note' }, t('no_lessons')),
     el('div', { class: 'subjects' }, bySubject.map((rows) => el('a', { href: `#subject/${rows[0].subject_id}` },
       el('span', { class: 'letter', 'aria-hidden': 'true' }, [...subjectName(rows[0])][0]),
@@ -89,6 +92,22 @@ function resultsView() {
           r.pass !== null && [t('result'), t(r.pass ? 'pass' : 'fail')],
         ].filter(Boolean).map(([name, value]) => el('div', {}, el('dt', {}, name), el('dd', {}, value))))))),
     ]),
+  ].filter(Boolean);
+}
+
+const taken = () => Object.values(attendance.counts).reduce((sum, n) => sum + n, 0);
+
+function attendanceView() {
+  const { counts, days } = attendance;
+  return [
+    back('#', t('home')),
+    el('h2', {}, `${t('attendance')}: ${nameOf(learner)}`),
+    !taken() ? el('p', { class: 'note' }, t('no_attendance')) : el('ul', { class: 'results' }, el('li', {},
+      el('strong', {}, t('this_year')),
+      el('dl', {}, ['present', 'late', 'permission', 'absent'].map((s) => el('div', {}, el('dt', {}, t(`att_${s}`)), el('dd', {}, `${num(counts[s])} ${t('days')}`)))))),
+    days.length > 0 && el('h3', {}, t('days_not_present')),
+    days.length > 0 && el('ul', { class: 'results' }, days.map((d) => el('li', {},
+      el('strong', {}, day(d.date)), el('p', {}, [t(`att_${d.status}`), d.note].filter(Boolean).join(', '))))),
   ].filter(Boolean);
 }
 
@@ -181,9 +200,10 @@ async function load() {
     learner ??= byId(learners, sessionStorage.getItem('learner')) ?? learners[0] ?? null;
     const { view, id } = place();
     if (learner) {
-      const [list, marks, one] = await Promise.all([
+      const [list, marks, register, one] = await Promise.all([
         apiGet(`/learners/${learner.id}/lessons`),
         apiGet(`/learners/${learner.id}/results`),
+        apiGet(`/learners/${learner.id}/attendance`),
         view === 'lesson' ? apiGet(`/learners/${learner.id}/lessons/${id}`).catch((err) => {
           if (err.code === 'not_found') return null; // draft again, or deleted
           throw err;
@@ -192,6 +212,7 @@ async function load() {
       if (mine !== turn) return;
       lessons = list;
       results = marks;
+      attendance = register;
       lesson = one;
     }
     state = 'ready';
