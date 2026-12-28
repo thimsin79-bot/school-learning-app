@@ -18,8 +18,9 @@ const check = (name, ok, detail = '') => {
   console.log(ok ? 'PASS' : 'FAIL', name, ok ? '' : JSON.stringify(detail));
 };
 if (!DEV_DATABASE_URL.includes('ep-bitter-truth-brldou41')) throw new Error('This is not the dev-data branch.');
-const db = new pg.Client({ connectionString: DEV_DATABASE_URL });
-await db.connect();
+// A pool opens a new connection when an idle one is dropped.
+const db = new pg.Pool({ connectionString: DEV_DATABASE_URL, max: 1 });
+db.on('error', (err) => console.log('note: database connection dropped,', err.code));
 async function cleanUp() {
   await db.query(`delete from students where student_code like 'PGL-%'`);
   await db.query(`delete from classes where name like 'PGL %'`);
