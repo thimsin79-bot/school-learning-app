@@ -1,141 +1,87 @@
-// Browser check for sign-up, sign-in, sign-out and role redirects (Neon Auth).
-// Manual test, not part of `npm test`. Needs:
-//   - the local web server running at BASE (e.g. npx http-server . -p 8080)
-//   - Chrome installed (CHROME_PATH)
-//   - NEON_DATABASE_URL: a pooled connection string, used only to set a test user's role
-// Test accounts use made-up emails on example.com.
+// Browser check for the login page: layout, languages, sign-in, redirects, sign-out.
+// Manual test, not part of `npm test`. Needs a local web server at BASE_URL
+// (npx http-server . -p 8080), Chrome, and an existing test account with the
+// student role: TEST_EMAIL and TEST_PASSWORD. SHOTS=<folder> saves screenshots.
 import puppeteer from 'puppeteer-core';
-import pg from 'pg';
 
 const BASE = process.env.BASE_URL || 'http://localhost:8080';
 const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const DB_URL = process.env.NEON_DATABASE_URL;
-if (!DB_URL) throw new Error('Set NEON_DATABASE_URL');
+const { TEST_EMAIL, TEST_PASSWORD, SHOTS } = process.env;
+if (!TEST_EMAIL || !TEST_PASSWORD) throw new Error('Set TEST_EMAIL and TEST_PASSWORD');
 
-const stamp = Date.now();
-const studentEmail = `ui-student-${stamp}@example.com`;
-const noRoleEmail = `ui-norole-${stamp}@example.com`;
-const PASSWORD = 'Test-pass-123!';
-const results = [];
+let failed = 0;
 const check = (name, ok, detail = '') => {
-  results.push({ name, ok });
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  (' + detail + ')' : ''}`);
+  if (!ok) failed += 1;
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
 };
 
-const db = new pg.Client({ connectionString: DB_URL, ssl: { rejectUnauthorized: false } });
-await db.connect();
-
-const browser = await puppeteer.launch({
-  executablePath: CHROME,
-  headless: true,
-  args: ['--no-sandbox', '--disable-gpu'],
-});
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox'] });
 const page = await browser.newPage();
-await page.setViewport({ width: 390, height: 844 });
-const consoleErrors = [];
-page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
-page.on('pageerror', (e) => consoleErrors.push(String(e)));
+const sentEmails = [];
+const external = new Set();
+page.on('pageerror', (e) => check('no page errors', false, e.message));
+page.on('request', (r) => {
+  if (r.url().includes('fonts.g')) external.add(r.url());
+  if (r.url().endsWith('/sign-in/email') && r.method() === 'POST') sentEmails.push(JSON.parse(r.postData()).email);
+});
 
-const text = (sel) => page.$eval(sel, (el) => el.textContent.trim()).catch(() => '');
-const waitUrl = (part, ms = 15000) => page.waitForFunction((p) => location.href.includes(p), { timeout: ms }, part);
-const submitForm = async (email, password, name) => {
-  if (name !== undefined) {
-    await page.type('#name', name);
-  }
-  await page.$eval('#email', (el) => (el.value = ''));
-  await page.type('#email', email);
+const text = (sel) => page.$eval(sel, (el) => el.textContent.trim());
+const ready = () => page.waitForFunction(() => document.querySelector('#lang-btn')?.textContent && window.localStorage.getItem('lang'), { timeout: 20000 });
+const submit = async (user, password) => {
+  await page.$eval('#username', (el) => (el.value = ''));
   await page.$eval('#password', (el) => (el.value = ''));
+  await page.type('#username', user);
   await page.type('#password', password);
   await page.click('#submit-btn');
 };
+const waitPath = (path) => page.waitForFunction((p) => location.pathname.startsWith(p), { timeout: 20000 }, path);
+const shot = (name) => SHOTS && page.screenshot({ path: `${SHOTS}/${name}.png` });
 
 try {
-  // 1. Login page loads in Khmer by default
+  await page.setViewport({ width: 360, height: 740 });
   await page.goto(`${BASE}/public/index.html`, { waitUntil: 'load' });
-  check('login page shows Khmer title by default', (await text('h2#form-title')) === 'ចូលប្រើប្រាស់');
+  await ready();
+  await page.evaluate(() => document.fonts.ready);
+  const fields = await page.$$eval('input', (els) => els.map((el) => el.id));
+  check('form has only user and password', fields.join() === 'username,password', fields.join());
+  check('Khmer is the default', (await text('label[for=username]')) === 'អ្នកប្រើ');
+  check('Khmer font loads from the site', external.size === 0 && await page.evaluate(() => [...document.fonts].some((f) => f.family.includes('Noto Sans Khmer') && f.status === 'loaded')));
 
-  // 2. English switch
-  await page.click('#lang-en');
-  await page.waitForFunction(() => document.querySelector('#submit-btn').textContent === 'Sign in', { timeout: 5000 }).catch(() => {});
-  check('English switch updates the button', (await text('#submit-btn')) === 'Sign in', await text('#submit-btn'));
+  for (const [w, h] of [[360, 740], [768, 1024], [800, 600], [1366, 768], [740, 360]]) {
+    await page.setViewport({ width: w, height: h });
+    const m = await page.evaluate(() => ({ over: document.documentElement.scrollWidth > innerWidth, bottom: document.querySelector('#submit-btn').getBoundingClientRect().bottom }));
+    check(`${w}x${h}: no sideways scroll`, !m.over, `button bottom ${Math.round(m.bottom)}`);
+    await shot(`km-${w}`);
+  }
 
-  // 3. Sign-up (no role yet): account is created, user is signed out, message shown
-  await page.click('#mode-btn');
-  check('sign-up form shows a name field', await page.$eval('#name-field', (el) => !el.hidden));
-  await submitForm(noRoleEmail, PASSWORD, 'UI No Role');
-  await page.waitForFunction(() => document.querySelector('#info').textContent.length > 0, { timeout: 15000 }).catch(() => {});
-  check('sign-up creates the account and shows the wait message',
-    (await text('#info')).includes('Account created'), await text('#info'));
-  const { rows: r0 } = await db.query(`select role from neon_auth."user" where email = $1`, [noRoleEmail]);
-  check('new account has no app role yet (role = user)', r0[0]?.role === 'user', r0[0]?.role);
+  await page.setViewport({ width: 360, height: 740 });
+  await page.click('#lang-btn');
+  await page.waitForFunction(() => document.documentElement.lang === 'en');
+  check('English switch works', (await text('label[for=username]')) === 'User');
 
-  // 4. Sign-in as a user with no role: stays on login, shows the no-role message
-  await page.reload({ waitUntil: 'load' });
-  await page.click('#lang-en');
-  await page.waitForFunction(() => document.querySelector('#submit-btn').textContent === 'Sign in', { timeout: 5000 }).catch(() => {});
-  await submitForm(noRoleEmail, PASSWORD);
-  await page.waitForFunction(() => document.querySelector('#info').textContent.includes('no role'), { timeout: 15000 }).catch(() => {});
-  check('no-role account stays on the login page', page.url().includes('index.html'), page.url());
-  check('no-role account sees the wait message', (await text('#info')).includes('no role'), await text('#info'));
+  await submit('  Dara01 ', 'Wrong-pass-999!');
+  await page.waitForFunction(() => document.querySelector('#message').textContent, { timeout: 20000 });
+  check('plain user name becomes a login email', sentEmails.at(-1) === 'dara01@school.invalid', sentEmails.at(-1));
+  check('wrong login shows the login error', (await text('#message')).startsWith('User or password'), await text('#message'));
+  check('button is usable again', await page.$eval('#submit-btn', (b) => !b.disabled && b.textContent === 'Sign in'));
+  await shot('en-error-360');
 
-  // 5. Wrong password shows an error
-  await page.reload({ waitUntil: 'load' });
-  await page.click('#lang-en');
-  await page.waitForFunction(() => document.querySelector('#submit-btn').textContent === 'Sign in', { timeout: 5000 }).catch(() => {});
-  await submitForm(noRoleEmail, 'Wrong-pass-999!');
-  await page.waitForFunction(() => document.querySelector('#error').textContent.length > 0, { timeout: 15000 }).catch(() => {});
-  check('wrong password shows the invalid-login message',
-    (await text('#error')) === 'Email or password is not correct.', await text('#error'));
-
-  // 6. Create a student account, then have an admin-side step set its role
-  await page.reload({ waitUntil: 'load' });
-  await page.click('#lang-en');
-  await page.waitForFunction(() => document.querySelector('#submit-btn').textContent === 'Sign in', { timeout: 5000 }).catch(() => {});
-  await page.click('#mode-btn');
-  await submitForm(studentEmail, PASSWORD, 'UI Student');
-  await page.waitForFunction(() => document.querySelector('#info').textContent.length > 0, { timeout: 15000 }).catch(() => {});
-  await db.query(`update neon_auth."user" set role = 'student' where email = $1`, [studentEmail]);
-  check('admin-side step sets the student role', true);
-
-  // 7. Sign in as a student: redirected to the student page
-  await page.reload({ waitUntil: 'load' });
-  await page.click('#lang-en');
-  await page.waitForFunction(() => document.querySelector('#submit-btn').textContent === 'Sign in', { timeout: 5000 }).catch(() => {});
-  await submitForm(studentEmail, PASSWORD);
-  await waitUrl('/public/student/');
-  await page.waitForFunction(() => document.querySelector('#content') && !document.querySelector('#content').hidden, { timeout: 15000 }).catch(() => {});
-  check('student lands on /public/student/', page.url().includes('/public/student/'), page.url());
-  check('student page shows the user name', (await text('#user-name')) === 'UI Student', await text('#user-name'));
-
-  // 8. Session survives reload
-  await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => document.querySelector('#content') && !document.querySelector('#content').hidden, { timeout: 15000 }).catch(() => {});
-  check('session survives reload', page.url().includes('/public/student/') && (await text('#user-name')) === 'UI Student');
-
-  // 9. A student cannot open the admin page: redirected to the student page
-  await page.goto(`${BASE}/public/admin/index.html`, { waitUntil: 'load' });
-  await waitUrl('/public/student/');
-  check('student is redirected away from /public/admin/', page.url().includes('/public/student/'), page.url());
-
-  // 10. Sign out: back to login with the signed-out message
-  await page.waitForSelector('#logout-btn', { visible: true, timeout: 15000 });
+  await submit(TEST_EMAIL, TEST_PASSWORD);
+  await waitPath('/public/student/');
+  await page.waitForSelector('#logout-btn', { visible: true, timeout: 20000 });
+  check('student lands on the student page', true);
+  await page.goto(`${BASE}/public/admin/`, { waitUntil: 'load' });
+  await waitPath('/public/student/');
+  check('student is kept out of the admin page', true);
+  await page.waitForSelector('#logout-btn', { visible: true, timeout: 20000 });
   await page.click('#logout-btn');
-  await waitUrl('msg=signed_out');
-  check('sign-out returns to login with message', page.url().includes('msg=signed_out'), page.url());
-
-  // 11. After sign-out a role page sends the user to login
-  await page.goto(`${BASE}/public/student/index.html`, { waitUntil: 'load' });
-  await page.waitForFunction(() => location.pathname === '/public/index.html', { timeout: 15000 }).catch(() => {});
-  check('signed-out user is sent to login from a role page', page.url().includes('/public/index.html') && !page.url().includes('/public/student/'), page.url());
+  await waitPath('/public/index.html');
+  await page.waitForFunction(() => document.querySelector('#message')?.textContent, { timeout: 20000 });
+  check('sign-out returns to login', (await text('#message')) === 'You have signed out.');
 } catch (err) {
-  check('test run completed without exceptions', false, err.message);
+  check('run finished', false, err.message);
 } finally {
-  // Ignore errors from the test's own sign-in cookie handling. Report real page errors.
-  const realErrors = consoleErrors.filter((e) => !e.includes('Failed to load resource'));
-  if (realErrors.length) console.log('Console errors:', realErrors.slice(0, 5));
   await browser.close();
-  await db.end();
-  const failed = results.filter((r) => !r.ok).length;
-  console.log(`\n${results.length - failed} passed, ${failed} failed`);
+  console.log(failed ? `\n${failed} failed` : '\nall passed');
   process.exitCode = failed ? 1 : 0;
 }

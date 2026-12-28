@@ -4,126 +4,120 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ចូលប្រើប្រាស់</title>
-  <link rel="stylesheet" href="css/site.css">
+  <link rel="stylesheet" href="css/login.css">
 </head>
 <body>
-  <main>
-    <div class="lang-switch">
-      <button type="button" id="lang-km" class="active">ខ្មែរ</button>
-      <button type="button" id="lang-en">English</button>
-    </div>
+  <!-- The 33 Khmer consonants: white = first series, yellow = second series. -->
+  <div class="chart" aria-hidden="true">
+    <ol>
+      <li>ក</li>
+      <li>ខ</li>
+      <li class="o">គ</li>
+      <li class="o">ឃ</li>
+      <li class="o">ង</li>
+      <li>ច</li>
+      <li>ឆ</li>
+      <li class="o">ជ</li>
+      <li class="o">ឈ</li>
+      <li class="o">ញ</li>
+      <li>ដ</li>
+      <li>ឋ</li>
+      <li class="o">ឌ</li>
+      <li class="o">ឍ</li>
+      <li>ណ</li>
+      <li>ត</li>
+      <li>ថ</li>
+      <li class="o">ទ</li>
+      <li class="o">ធ</li>
+      <li class="o">ន</li>
+      <li>ប</li>
+      <li>ផ</li>
+      <li class="o">ព</li>
+      <li class="o">ភ</li>
+      <li class="o">ម</li>
+      <li class="o">យ</li>
+      <li class="o">រ</li>
+      <li class="o">ល</li>
+      <li class="o">វ</li>
+      <li style="grid-column-start: 1">ស</li>
+      <li>ហ</li>
+      <li>ឡ</li>
+      <li>អ</li>
+    </ol>
+  </div>
 
-    <h1 data-i18n="app_name">កម្មវិធីរៀន និងគ្រប់គ្រងពិន្ទុ</h1>
+  <main class="entry">
+    <button type="button" class="lang" id="lang-btn" lang="en">English</button>
 
-    <form class="card" id="auth-form">
-      <h2 id="form-title" data-i18n="login_title">ចូលប្រើប្រាស់</h2>
+    <!-- method="post" keeps the password out of the URL if the script fails to load. -->
+    <form class="login" id="login-form" method="post">
+      <h1 data-i18n="app_name">កម្មវិធីរៀន និងគ្រប់គ្រងពិន្ទុ</h1>
 
-      <div id="name-field" hidden>
-        <label for="name" data-i18n="name_label">ឈ្មោះ</label>
-        <input id="name" name="name" type="text" autocomplete="name">
-      </div>
-
-      <label for="email" data-i18n="email_label">អ៊ីមែល</label>
-      <input id="email" name="email" type="email" autocomplete="username" required>
+      <label for="username" data-i18n="user_label">អ្នកប្រើ</label>
+      <input id="username" name="username" type="text" autocomplete="username"
+             autocapitalize="none" autocorrect="off" spellcheck="false" required>
 
       <label for="password" data-i18n="password_label">លេខសម្ងាត់</label>
-      <input id="password" name="password" type="password" autocomplete="current-password" required minlength="8">
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
 
       <button type="submit" id="submit-btn" data-i18n="login_button">ចូល</button>
-      <button type="button" class="secondary" id="mode-btn" data-i18n="switch_signup">បង្កើតគណនីថ្មី</button>
-      <div class="error" id="error" role="alert"></div>
-      <div class="info" id="info" role="status"></div>
+      <p class="message" id="message" role="alert"></p>
     </form>
   </main>
 
   <script type="module">
-    import { currentUser, endSession, homeForRole, redirectIfSignedIn, signIn, signUp } from '../src/auth.js';
+    import { currentUser, homeForRole, redirectIfSignedIn, signIn } from '../src/auth.js';
     import { applyLang, currentLang } from '../src/i18n.js';
 
-    const params = new URLSearchParams(window.location.search);
-    const form = document.getElementById('auth-form');
-    const errorBox = document.getElementById('error');
-    const infoBox = document.getElementById('info');
+    const form = document.getElementById('login-form');
+    const message = document.getElementById('message');
     const submitBtn = document.getElementById('submit-btn');
-    const modeBtn = document.getElementById('mode-btn');
-    const nameField = document.getElementById('name-field');
-    const nameInput = document.getElementById('name');
-    let mode = 'login';
+    const langBtn = document.getElementById('lang-btn');
     let dict = {};
+    let messageKey = '';
 
     function showMessage(key) {
-      if (key) infoBox.textContent = dict[key] || '';
-    }
-
-    function renderMode() {
-      const signup = mode === 'signup';
-      nameField.hidden = !signup;
-      nameInput.required = signup;
-      document.getElementById('form-title').textContent = dict[signup ? 'signup_title' : 'login_title'];
-      submitBtn.textContent = dict[signup ? 'signup_button' : 'login_button'];
-      modeBtn.textContent = dict[signup ? 'switch_login' : 'switch_signup'];
-      document.getElementById('password').autocomplete = signup ? 'new-password' : 'current-password';
-      errorBox.textContent = '';
+      messageKey = key;
+      message.textContent = dict[key] ?? '';
+      message.classList.toggle('is-error', key.startsWith('error_'));
     }
 
     async function setLang(lang) {
       dict = await applyLang(lang);
-      document.getElementById('lang-km').classList.toggle('active', lang === 'km');
-      document.getElementById('lang-en').classList.toggle('active', lang === 'en');
-      renderMode();
+      document.title = dict.login_title;
+      const other = lang === 'km' ? 'en' : 'km';
+      langBtn.textContent = dict['lang_' + other];
+      langBtn.lang = other;
+      showMessage(messageKey);
     }
 
-    document.getElementById('lang-km').addEventListener('click', () => setLang('km'));
-    document.getElementById('lang-en').addEventListener('click', () => setLang('en'));
-
-    modeBtn.addEventListener('click', () => {
-      mode = mode === 'login' ? 'signup' : 'login';
-      infoBox.textContent = '';
-      renderMode();
-    });
+    langBtn.addEventListener('click', () => setLang(currentLang() === 'km' ? 'en' : 'km'));
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
-      errorBox.textContent = '';
-      infoBox.textContent = '';
+      showMessage('');
       submitBtn.disabled = true;
-      const email = form.email.value.trim();
-      const password = form.password.value;
+      submitBtn.textContent = dict.logging_in;
       try {
-        if (mode === 'signup') {
-          await signUp(nameInput.value.trim(), email, password);
-          // Sign-up also signs the user in. New accounts have no app role yet,
-          // so sign out and tell the user to wait for the school.
-          await endSession();
-          form.reset();
-          mode = 'login';
-          renderMode();
-          infoBox.textContent = dict.info_signup_done;
-          return;
-        }
-        await signIn(email, password);
+        await signIn(form.username.value, form.password.value);
         const current = await currentUser();
         if (current?.role) {
           window.location.replace(homeForRole(current.role));
-        } else {
-          infoBox.textContent = dict.msg_no_role;
+          return;
         }
+        showMessage('msg_no_role');
       } catch (err) {
-        const key = err.code === 'exists' ? 'error_exists'
-          : err.code === 'invalid' ? 'error_login'
-          : err.code === 'rejected' ? 'error_signup'
-          : 'error_network';
-        errorBox.textContent = dict[key];
-      } finally {
-        submitBtn.disabled = false;
+        showMessage(err.code === 'invalid' ? 'error_login' : 'error_network');
       }
+      submitBtn.disabled = false;
+      submitBtn.textContent = dict.login_button;
     });
 
     await setLang(currentLang());
-    const msg = params.get('msg');
+    const msg = new URLSearchParams(window.location.search).get('msg');
     if (msg === 'no_role') showMessage('msg_no_role');
     else if (msg === 'signed_out') showMessage('msg_signed_out');
-    if (!msg) await redirectIfSignedIn();
+    else await redirectIfSignedIn();
   </script>
 </body>
 </html>

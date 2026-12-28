@@ -1,0 +1,23 @@
+/* Fonts are served with the site, so Khmer text does not depend on Google Fonts. */
+@font-face {
+  font-family: 'Noto Sans Khmer';
+  src: url('../fonts/noto-sans-khmer.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+1780-17FF, U+19E0-19FF, U+200B-200D, U+25CC;
+}
+@font-face {
+  font-family: 'Noto Sans Khmer';
+  src: url('../fonts/noto-sans-khmer-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0-FF, U+2013-2014, U+2018-201E, U+2022, U+2026;
+}
+/* Moul: the traditional Khmer heading style. Khmer letters only. */
+@font-face {
+  font-family: 'Moul';
+  src: url('../fonts/moul-khmer.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+1780-17FF, U+200B-200D, U+25CC;
+}

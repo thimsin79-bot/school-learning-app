@@ -1,10 +1,12 @@
-// Sign-in, sign-up, sign-out and role-based redirects, using Neon Auth.
+// Sign-in, sign-out and role-based redirects, using Neon Auth.
 //
 // The app role comes from the Neon Auth user's `role` field
 // (neon_auth."user".role). Users cannot change it themselves: Neon Auth
 // rejects role updates from the browser (FIELD_NOT_ALLOWED). An admin sets
 // it on the database side. A new account has role 'user' (no app role yet).
+// There is no sign-up here: admins create accounts.
 import { authClient, isAuthApiError } from './auth-client.js';
+import { LOGIN_DOMAIN } from './config.js';
 
 const PUBLIC_ROOT = new URL('../public/', import.meta.url).href;
 const LOGIN_PAGE = PUBLIC_ROOT + 'index.html';
@@ -24,39 +26,22 @@ export async function currentUser() {
   return { user, role };
 }
 
-// The Neon Auth client throws AuthApiError for rejected requests (wrong password,
-// account already exists). Any other failure is treated as a network problem.
-// Throws an Error with a code: 'invalid', 'exists', 'rejected' or 'network'.
-function toAuthError(e, context) {
-  const err = new Error(e?.message || 'request failed');
-  if (isAuthApiError(e)) {
-    const text = (String(e.code || '') + ' ' + (e.message || '')).toUpperCase();
-    if (context === 'signin') err.code = 'invalid';
-    else if (text.includes('ALREADY')) err.code = 'exists';
-    else err.code = 'rejected';
-  } else {
-    err.code = 'network';
-  }
-  return err;
+// A full email is used as typed. A plain user name gets the school login domain.
+export function toLoginEmail(username) {
+  const name = username.trim().toLowerCase();
+  return name.includes('@') ? name : `${name}@${LOGIN_DOMAIN}`;
 }
 
-// Sign in. Throws an Error with a code (see toAuthError).
-export async function signIn(email, password) {
+// Sign in with a user name (or email) and password.
+// Throws an Error with a code: 'invalid' (Neon Auth refused) or 'network'.
+export async function signIn(username, password) {
   try {
-    const { data } = await authClient.signIn.email({ email, password });
+    const { data } = await authClient.signIn.email({ email: toLoginEmail(username), password });
     return data;
   } catch (e) {
-    throw toAuthError(e, 'signin');
-  }
-}
-
-// Create an account. New accounts have no app role until an admin sets one.
-export async function signUp(name, email, password) {
-  try {
-    const { data } = await authClient.signUp.email({ name, email, password });
-    return data;
-  } catch (e) {
-    throw toAuthError(e);
+    const err = new Error(e?.message || 'sign-in failed');
+    err.code = isAuthApiError(e) ? 'invalid' : 'network';
+    throw err;
   }
 }
 

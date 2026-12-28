@@ -1,11 +1,10 @@
 {
   "app_name": "School Learning and Scores",
   "login_title": "Sign in",
-  "email_label": "Email",
   "password_label": "Password",
   "login_button": "Sign in",
   "logging_in": "Signing in...",
-  "error_login": "Email or password is not correct.",
+  "error_login": "User or password is not correct. Check both and try again.",
   "error_network": "Cannot connect. Please check the internet.",
   "logout": "Sign out",
   "language_label": "Language",
@@ -18,14 +17,7 @@
   "home_title": "Home",
   "home_placeholder": "This page will be built in a later phase.",
   "loading": "Loading...",
-  "signup_title": "Create an account",
-  "signup_button": "Create account",
-  "switch_signup": "Create a new account",
-  "switch_login": "Already have an account? Sign in",
-  "name_label": "Name",
-  "error_exists": "This email already has an account.",
   "msg_no_role": "This account has no role yet. Please wait for the school office to assign one.",
   "msg_signed_out": "You have signed out.",
-  "info_signup_done": "Account created. Please wait for the school office to assign your role before you sign in.",
-  "error_signup": "The account could not be created. Check the details and try again."
+  "user_label": "User"
 }

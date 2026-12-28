@@ -3,3 +3,8 @@
 // Never put any secret key in browser code.
 export const NEON_AUTH_URL =
   'https://ep-falling-river-br5sa99d.neonauth.c-6.ap-southeast-1.aws.neon.tech/neondb/auth';
+
+// Neon Auth signs in by email only. When someone types a plain user name, the app
+// adds this domain: "dara" signs in as "dara@school.invalid". Create accounts with
+// the same address. ".invalid" is reserved, so no mail can ever reach a stranger.
+export const LOGIN_DOMAIN = 'school.invalid';

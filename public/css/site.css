@@ -1,5 +1,5 @@
 /* Basic styles. Mobile first: works from 360px wide. */
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Khmer:wght@400;600;700&display=swap');
+@import url('fonts.css');
 
 :root {
   --bg: #f5f7fa;
