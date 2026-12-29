@@ -591,3 +591,27 @@ form:has([name='role']):not(:has([name='role'][value='teacher']:checked)) .stage
 .picture-field.photo { grid-column: 1 / -1; }
 .work-list { margin: 0; padding: 0; list-style: none; }
 .work-list li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0; border-bottom: 1px solid var(--rule); }
+
+/* Lists and forms are smaller where a mouse is used. Touch screens keep the large boxes. */
+@media (min-width: 960px) and (pointer: fine) {
+  .desk { --row: 3rem; --margin-at: 3rem; font-size: 0.9375rem; gap: 2rem; }
+  .desk:not(.wide):not(:has(.create .home)) { grid-template-columns: minmax(0, 1fr) 22.5rem; }
+  .desk h2 { font-size: 1.1875rem; }
+  .desk .count { font-size: 1.1875rem; }
+  .pick { padding-block: 0.25rem; line-height: 1.45; }
+  .pick small, .hint, .field-error, .pair .field > label { font-size: 0.875rem; }
+  .tools > input, .desk select, .plain, .danger, .hours, .check { min-height: 2.375rem; }
+  .plain, .danger { padding: 0.125rem 0.75rem; }
+  .sheet .plain { min-height: 2.125rem; }
+  .create { padding: 0.625rem 1.25rem 0; }
+  .create form { row-gap: 0.625rem; }
+  div.field > label, legend { margin-bottom: 0.125rem; }
+  .field > :is(input, select) { height: 2.375rem; padding-inline: 0.75rem; }
+  .field > input[type='file'] { height: 2.75rem; }
+  .hint, .field-error { margin-top: 0.25rem; }
+  .roles { gap: 0.375rem; }
+  .roles label { min-height: 2.25rem; }
+  .roles input, .check input { width: 1.125rem; height: 1.125rem; }
+  .actions { margin: 0.75rem -1.25rem 0; padding: 0.625rem 1.25rem; }
+  .create .main { min-height: 2.5rem; }
+}

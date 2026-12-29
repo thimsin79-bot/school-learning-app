@@ -96,7 +96,7 @@ const layout = async (name) => {
       const wide = document.documentElement.scrollWidth > document.documentElement.clientWidth;
       const seen = [...document.querySelectorAll('body *')].filter((e) => e.getClientRects().length);
       const out = seen.filter((e) => !e.closest('.tabs, .roster') && (e.getBoundingClientRect().right > document.documentElement.clientWidth + 1 || e.getBoundingClientRect().left < -1));
-      const small = seen.filter((e) => e.matches('button, .tabs a, select, input:not([type=radio]):not([type=checkbox])') && e.getBoundingClientRect().height < 43.5);
+      const small = seen.filter((e) => e.matches('button, .tabs a, select, input:not([type=radio]):not([type=checkbox])') && e.getBoundingClientRect().height < (innerWidth >= 960 ? 33.5 : 43.5)); // smaller for a mouse
       const cut = seen.filter((e) => e.matches('button, h2, h3, label, .tag') && e.scrollWidth > e.clientWidth + 1 && e.clientWidth);
       const tell = (list) => list.slice(0, 3).map((e) => `${e.tagName}.${e.className} ${e.textContent.slice(0, 20)}`);
       return wide || out.length || small.length || cut.length ? { wide, out: tell(out), small: tell(small), cut: tell(cut) } : null;
