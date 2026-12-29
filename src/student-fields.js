@@ -5,13 +5,12 @@ const place = (kind, words) => ['village', 'commune', 'district', 'province'].ma
   { name: `${kind}_${label}`, label, title: `${['ភូមិ', 'ឃុំ', 'ស្រុក', 'ខេត្ត'][i]}${words}` }));
 
 export const DETAIL_GROUPS = [
-  { label: 'birth_place', fields: place('birth', 'កំណើត') },
+  { label: 'birth_place', name: 'birth', fields: place('birth', 'កំណើត') },
   { label: 'father', fields: [{ name: 'father_name', label: 'full_name', title: 'ឈ្មោះឪពុក' }, { name: 'father_job', label: 'job', title: 'មុខរបរឪពុក' }] },
   { label: 'mother', fields: [{ name: 'mother_name', label: 'full_name', title: 'ឈ្មោះម្ដាយ' }, { name: 'mother_job', label: 'job', title: 'មុខរបរម្ដាយ' }] },
   { label: 'home_place', name: 'home', fields: place('home', 'បច្ចុប្បន្ន') },
   { fields: [
     { name: 'came_from', label: 'came_from', title: 'សិស្សមកពី' },
-    { name: 'lep', label: 'lep', title: 'រៀន LEP' },
     { name: 'joined_on', label: 'joined_on', title: 'កាលបរិច្ឆេទចូលរៀន', type: 'date' },
     { name: 'left_on', label: 'left_on', title: 'កាលបរិច្ឆេទផ្អាក/ឈប់', type: 'date' },
     { name: 'guardian_phone', label: 'guardian_phone', title: 'លេខទូរស័ព្ទអាណាព្យាបាល', type: 'tel' },

@@ -1,5 +1,6 @@
 // The school's student list: the boxes of its form, and the table on screen and on paper.
 import { button, el, num, t } from '../admin/ui.js';
+import { addPlaces } from './places.js';
 import { DETAIL_GROUPS, DETAILS, isPhone } from '../student-fields.js';
 
 const CHECKS = {
@@ -12,7 +13,8 @@ export function detailFields(details) {
   const field = (f) => ({ name: f.name, label: t(f.label), type: f.type, value: details?.[f.name], check: CHECKS[f.name] ?? CHECKS[f.type],
     attrs: f.type === 'textarea' ? { rows: 3, maxlength: f.max } : f.type === 'tel' && { maxlength: 60 } });
   return DETAIL_GROUPS.flatMap((g) => (g.label
-    ? { type: 'group', name: g.name, label: t(g.label), fields: g.fields.map(field) } : g.fields.map(field)));
+    // An address is chosen from the province down; the school's list has the village first.
+    ? { type: 'group', name: g.name, label: t(g.label), fields: (g.name ? [...g.fields].reverse() : g.fields).map(field) } : g.fields.map(field)));
 }
 // Most students live where they were born: one press copies the four boxes.
 export function addCopyButton(form) {
@@ -20,6 +22,7 @@ export function addCopyButton(form) {
     for (const part of ['village', 'commune', 'district', 'province']) form.elements[`home_${part}`].value = form.elements[`birth_${part}`].value;
     form.dispatchEvent(new Event('input', { bubbles: true }));
   }));
+  addPlaces(form);
   return form;
 }
 // The typed values as the API wants them: the details by themselves.

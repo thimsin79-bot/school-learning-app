@@ -39,13 +39,12 @@
   #print .list .load th { padding: 0.3mm; background: #fff; font-weight: 400; }
   #print .word { font-size: 8pt; }
 
-  /* Student list: 24 columns on one landscape page */
+  /* Student list: 23 columns on one landscape page */
   #print .students { font-size: 6.5pt; line-height: 1.45; }
   #print .students .center { font-size: 10pt; }
   #print .roster { font-size: 6.5pt; line-height: 1.45; }
   #print .roster :is(th, td) { padding: 0.6mm 0.5mm; }
   #print .roster :is(th, .left) { white-space: normal; overflow-wrap: anywhere; }
-  #print .roster .lep { white-space: nowrap; }
   #print .roster thead th { background: #00632c; color: #ffe94d; }
   #print .roster .left { text-align: left; }
   #print .roster .figures { white-space: nowrap; }

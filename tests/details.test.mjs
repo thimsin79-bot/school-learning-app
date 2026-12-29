@@ -66,7 +66,7 @@ async function call(userId, method, path, body = {}) {
 }
 const refuses = (promise, code) => assert.rejects(promise, (err) => { assert.equal(err.code, code); return true; });
 const base = { full_name_km: 'តេស្ត មួយ', full_name_en: null, sex: 'F', birth_date: '2019-11-05' };
-const details = { birth_village: 'ភូមិតេស្ត', father_name: 'តេស្ត ឪពុក', mother_job: 'គ្រូ', lep: 'K1', joined_on: '2025-10-01', guardian_phone: '012 000 000', remarks: 'រួសរាយ' };
+const details = { birth_village: 'ភូមិតេស្ត', father_name: 'តេស្ត ឪពុក', mother_job: 'គ្រូ', came_from: 'K1', joined_on: '2025-10-01', guardian_phone: '012 000 000', remarks: 'រួសរាយ' };
 const homeList = async (who) => (await call(who, 'GET', '/students')).find((s) => s.id === S1);
 
 test('admin and homeroom teacher write and read the details', async () => {
@@ -81,7 +81,13 @@ test('admin and homeroom teacher write and read the details', async () => {
   await call(HOME_T, 'PUT', `/classes/${C1}/students/${S1}`, base); // without details nothing is lost
   assert.equal((await homeList(HOME_T)).details.home_village, 'ថ្មី');
   const added = await call(HOME_T, 'POST', `/classes/${C1}/students`, { ...base, student_code: 'NEW', details });
-  assert.equal((await call(HOME_T, 'GET', '/students')).find((s) => s.id === added.id).details.lep, 'K1');
+  assert.equal((await call(HOME_T, 'GET', '/students')).find((s) => s.id === added.id).details.came_from, 'K1');
+});
+
+test('a box that is no longer on the form keeps its saved text', async () => {
+  await db.query(`update student_details set lep = 'KA1' where student_id = $1`, [S1]);
+  await call(HOME_T, 'PUT', `/classes/${C1}/students/${S1}`, { ...base, details });
+  assert.equal((await db.query('select lep from student_details where student_id = $1', [S1])).rows[0].lep, 'KA1');
 });
 
 test('subject teacher, student, parent and other classes get no details', async () => {
@@ -130,11 +136,11 @@ test('import: the list of the school, with its two rows of titles', async () => 
   const s = (await call(ADMIN, 'GET', `/years/${YEAR}/students`)).find((x) => x.student_code === 'IMP-1');
   assert.deepEqual([s.full_name_km, s.sex, s.birth_date, s.class_id], ['តេស្ត នាំចូល', 'F', '2019-11-05', C2]);
   assert.deepEqual(s.details, { birth_village: 'ក', birth_commune: 'ខ', birth_district: 'គ', birth_province: 'ឃ', father_name: 'តេស្ត ឪពុក', father_job: 'គ្រូ',
-    mother_name: 'តេស្ត ម្តាយ', mother_job: 'លក់ដូរ', home_village: 'ង', home_commune: 'ច', home_district: 'ឆ', home_province: 'ជ', came_from: null, lep: 'KA1',
+    mother_name: 'តេស្ត ម្តាយ', mother_job: 'លក់ដូរ', home_village: 'ង', home_commune: 'ច', home_district: 'ឆ', home_province: 'ជ', came_from: null, lep: null,
     joined_on: '2022-10-17', left_on: null, guardian_phone: '012000000', remarks: 'រួសរាយ' });
   assert.equal((await send(rows, false)).counts.same, 1);
   // An empty cell, or a file without the columns, keeps what is saved.
-  assert.equal((await send([{ student_code: 'IMP-1', full_name_km: 'តេស្ត នាំចូល', details: { lep: '' } }], false)).counts.same, 1);
+  assert.equal((await send([{ student_code: 'IMP-1', full_name_km: 'តេស្ត នាំចូល', details: { came_from: '' } }], false)).counts.same, 1);
   const wrong = await send([{ ...rows[0], details: { ...rows[0].details, left_on: '1/1/2020', guardian_phone: 'abc' } }], false);
   assert.deepEqual([wrong.saved, wrong.rows[0].errors], [false, ['bad_phone', 'date_order']]);
 });

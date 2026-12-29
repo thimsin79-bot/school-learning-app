@@ -183,7 +183,7 @@ function renderForm(left, panel) {
   const chooser = select({ id: 'parent', 'aria-label': t('parents') }, [['', t('choose_parent')], ...parents.map(userOption)]);
   panel.append(
     el('h3', {}, t('parents')),
-    s.guardians.length > 0 && el('ul', { class: 'links-list' }, s.guardians.map((g) => el('li', {},
+    s.guardians.length === 0 ? '' : el('ul', { class: 'links-list' }, s.guardians.map((g) => el('li', {},
       el('span', {}, byId(app.setup.users, g.parent_user_id)?.name ?? '?'),
       button('unlink', () => save(() => api('DELETE', `/guardians/${g.id}`).then(() => ''), 'parent_unlinked'))))),
     parents.length
