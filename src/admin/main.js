@@ -1,6 +1,7 @@
 import { apiGet } from '../api.js';
 import * as accounts from './accounts.js';
 import * as classes from './classes.js';
+import * as dashboard from './dashboard.js';
 import * as home from './home.js';
 import * as lessons from './lessons.js';
 import * as quizzes from './quizzes.js';
@@ -18,7 +19,7 @@ import * as years from './years.js';
 
 await start({
   role: 'admin',
-  pages: { home, students, teachers, classes, subjects, timetable, lessons, quizzes, assignments, scores, attendance, results, years, accounts, settings },
+  pages: { dashboard, home, students, teachers, classes, subjects, timetable, lessons, quizzes, assignments, scores, attendance, results, years, accounts, settings },
   menu: home,
   loadSetup: () => apiGet('/setup'),
 });

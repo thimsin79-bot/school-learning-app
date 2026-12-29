@@ -276,3 +276,15 @@ test('accounts: the linked student and class, and the children of a parent', asy
   assert.ok(linked.length + children.length > 0);
   assert.deepEqual(of(TEACHER), []);
 });
+
+test('dashboard: counts of the current year, for the admin only', async () => {
+  for (const who of [TEACHER, PARENT, STUDENT]) await refuses(call(who, 'GET', '/dashboard'), 'forbidden');
+  const d = await call(ADMIN, 'GET', '/dashboard');
+  const n = async (sql) => (await db.query(`select (${sql})::int as n`)).rows[0].n;
+  assert.equal(d.classes.length, await n(`select count(*) from classes c join academic_years y on y.id = c.academic_year_id and y.is_current`));
+  const inClass = await n(`select count(*) from enrollments e join academic_years y on y.id = e.academic_year_id and y.is_current where e.status = 'active'`);
+  assert.equal(d.classes.reduce((sum, c) => sum + c.students, 0), inClass);
+  assert.equal(d.no_class, await n('select count(*) from students') - inClass);
+  assert.equal(d.teachers, 3);
+  assert.deepEqual(d.days, []);
+});

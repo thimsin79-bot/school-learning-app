@@ -525,7 +525,7 @@ form:has([name='role']):not(:has([name='role'][value='teacher']:checked)) .stage
     visibility: visible;
     transition: none;
   }
-  .tabs a { min-height: 38px; }
+  .tabs a { min-height: 35px; }
   .create { max-height: calc(100vh - 92px); }
 }
 
@@ -697,3 +697,42 @@ form:has([name='role']):not(:has([name='role'][value='teacher']:checked)) .stage
 .fill-tools { margin: 1rem 0; padding: 0.75rem 1rem 0.5rem; border: 1px solid var(--rule); border-radius: 6px; }
 .create .fill-tools h3 { margin: 0; }
 .fill-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr)); gap: 0.5rem 0.75rem; align-items: end; margin: 0.5rem 0; }
+
+/* Dashboard */
+.tiles-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: 0.625rem; margin: 0.75rem 0; }
+.tile { display: grid; align-content: start; padding: 0.75rem 1rem; border-radius: 8px; background: var(--field); line-height: 1.5; color: var(--ink); text-decoration: none; }
+.tile span { font-weight: 600; color: var(--ink-soft); }
+.tile strong { font-size: 1.75rem; line-height: 1.4; color: var(--uniform); }
+.tile small { font-size: 0.875rem; color: var(--ink-soft); }
+.tile:hover span { text-decoration: underline; text-underline-offset: 0.25em; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 0.625rem; }
+.card { min-width: 0; padding: 0.75rem 1rem 1rem; border: 1px solid var(--rule); border-radius: 8px; }
+.register .card h3 { margin: 0 0 0.25rem; }
+.card.whole { grid-column: 1 / -1; }
+.card .hint { margin: 0 0 0.5rem; }
+.card .scroll { overflow-x: auto; }
+.todo { margin: 0; padding: 0; list-style: none; }
+.todo li + li { border-top: 1px solid var(--rule); }
+.todo a { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 44px; line-height: 1.5; color: var(--ink); text-decoration: none; }
+.todo a:hover span { text-decoration: underline; text-underline-offset: 0.25em; }
+.todo strong { color: var(--uniform); }
+.columns { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.5rem; margin-top: 1.75rem; }
+.scale { display: flex; flex-direction: column; justify-content: space-between; height: 10.25rem; margin: -0.625rem 0; font-size: 0.8125rem; line-height: 1.25rem; text-align: right; color: var(--ink-soft); box-sizing: content-box; }
+.plot { position: relative; display: flex; height: 9rem; background: linear-gradient(var(--rule) 0 0) top / 100% 1px no-repeat, linear-gradient(var(--rule) 0 0) center / 100% 1px no-repeat, linear-gradient(var(--ink-soft) 0 0) bottom / 100% 1px no-repeat; }
+.column { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.column i { width: min(18px, 100% - 4px); border-radius: 4px 4px 0 0; background: var(--uniform); }
+.column:hover i { background: var(--uniform-deep); }
+.column b { position: absolute; top: -1.5rem; right: 0; font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; }
+.tip { position: absolute; z-index: 1; bottom: calc(100% + 0.25rem); margin: 0; padding: 0.125rem 0.5rem; border-radius: 6px; background: var(--ink); font-size: 0.875rem; white-space: nowrap; color: #fff; pointer-events: none; }
+.ends { display: flex; justify-content: space-between; margin: 0.375rem 0 0.5rem 2.75rem; font-size: 0.8125rem; color: var(--ink-soft); }
+.card summary { min-height: 40px; padding: 0.375rem 0; color: var(--uniform); cursor: pointer; }
+.bars { display: grid; gap: 0.375rem; margin: 0.5rem 0 0; padding: 0; list-style: none; }
+.bars li { display: grid; grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr); align-items: center; gap: 0.625rem; line-height: 1.4; }
+.track { display: flex; align-items: center; gap: 0.5rem; padding-right: 2.5rem; }
+.track i { flex: none; height: 16px; border-radius: 0 4px 4px 0; background: var(--uniform); }
+.track b { font-weight: 600; }
+.plain-table { width: 100%; border-collapse: collapse; line-height: 1.5; }
+.plain-table :is(th, td) { padding: 0.375rem 0.75rem 0.375rem 0; border-bottom: 1px solid var(--rule); font-weight: 400; text-align: left; white-space: nowrap; }
+.plain-table thead th { font-size: 0.875rem; color: var(--ink-soft); }
+.plain-table a { display: inline-block; min-height: 24px; font-weight: 600; color: var(--uniform); }
+@media (forced-colors: active) { .column i, .track i { forced-color-adjust: none; } }
