@@ -26,6 +26,7 @@ export function profileForm(teacher, { isAdmin, onSubmit }) {
       words('address', 300),
       words('qualification', 150),
       words('specialty', 150),
+      words('bio', 1000, { type: 'textarea', hint: t('bio_hint') }),
     ],
     onSubmit,
   });

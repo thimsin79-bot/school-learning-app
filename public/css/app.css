@@ -615,3 +615,10 @@ form:has([name='role']):not(:has([name='role'][value='teacher']:checked)) .stage
   .actions { margin: 0.75rem -1.25rem 0; padding: 0.625rem 1.25rem; }
   .create .main { min-height: 2.5rem; }
 }
+.create .pages { margin-bottom: 0.5rem; }
+.create .pages button { background: var(--page); }
+.create .pages button[aria-current] { background: var(--uniform); }
+.create .field.subject-boxes { grid-template-columns: 1fr; }
+.create .check { overflow-wrap: anywhere; line-height: 1.45; }
+.work-list span { flex: none; max-width: 45%; }
+.work-list strong { min-width: 0; text-align: right; overflow-wrap: anywhere; }

@@ -10,10 +10,24 @@ const ROLES = ['student', 'parent', 'teacher', 'admin'];
 let filter = '';
 let search = '';
 let resetId = null; // the account that gets a new password
+let newRole = ''; // chosen in the new account form when it opens
 let stagesId = null; // the teacher whose stages are open
 
 const usernameError = (v) => (v.length >= 3 && v.length <= 30 && USERNAME.test(v.toLowerCase()) ? null : 'err_bad_username');
 const passwordError = (v, all, input) => (input.value.length >= MIN_PASSWORD && input.value.length <= 128 ? null : 'err_bad_password');
+
+// Used by the Teachers page. The role is forgotten the next time this page is opened.
+let isAsked = false;
+export function newTeacher() {
+  resetId = null;
+  stagesId = null;
+  newRole = 'teacher';
+  isAsked = true;
+}
+export function enter() {
+  if (!isAsked) newRole = '';
+  isAsked = false;
+}
 
 export function render(left, panel) {
   const users = app.setup.users.filter((u) => !filter || u.role === filter);
@@ -76,7 +90,7 @@ export function render(left, panel) {
       { name: 'name', label: t('create_name'), required: true },
       { name: 'username', label: t('user_label'), required: true, check: usernameError, hint: t('create_username_hint'),
         attrs: { maxlength: 30, autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false' } },
-      { name: 'role', label: t('create_role'), type: 'radios', required: true, options: ROLES.map((r) => [r, t(`role_${r}`)]) },
+      { name: 'role', label: t('create_role'), type: 'radios', required: true, value: newRole, options: ROLES.map((r) => [r, t(`role_${r}`)]) },
       stageFields(), // shown only for a teacher, see app.css
       ...passwordFields,
     ],

@@ -132,3 +132,49 @@ test('wrong values are refused', async () => {
   await refuses(put(HOMEROOM, { photo: 'data:image/svg+xml;base64,AAAA' }), 'bad_picture');
   await refuses(call(ADMIN, 'GET', `/teachers/${KID}`), 'not_found');
 });
+
+test('a short bio, written by the admin or the teacher', async () => {
+  await call(ADMIN, 'PUT', `/teachers/${OTHER_T}`, { bio: ' Ten years of teaching. ' });
+  assert.equal((await call(OTHER_T, 'GET', '/profile')).bio, 'Ten years of teaching.');
+  await mine(OTHER_T, { bio: 'New words' });
+  assert.equal((await call(ADMIN, 'GET', `/teachers/${OTHER_T}`)).bio, 'New words');
+  await refuses(mine(OTHER_T, { bio: 'x'.repeat(1001) }), 'too_long');
+});
+
+const assign = (who, teacher, klass, body) => call(who, 'PUT', `/teachers/${teacher}/classes/${klass}`, body);
+const work = async (teacher) => (await call(ADMIN, 'GET', `/teachers/${teacher}`)).work.map((w) => `${w.class_name}:${w.subject_en ? 'subject' : 'homeroom'}`);
+
+test('an admin gives a teacher homeroom and subjects of a class, and takes them away', async () => {
+  const list = await call(ADMIN, 'GET', `/teachers/${MATH_T}/classes`);
+  assert.deepEqual(list.map((c) => c.name), ['K1A', '1A', '7A']); // this year only
+  assert.equal(list[1].subjects.find((s) => s.subject_id === ids.math).teacher_id, MATH_T);
+  await assign(ADMIN, MATH_T, row(5), { homeroom: true, subject_ids: [] });
+  await assign(ADMIN, MATH_T, row(4), { homeroom: false, subject_ids: [ids.math, ids.khm] });
+  assert.deepEqual(await work(MATH_T), ['K1A:homeroom', '1A:subject', '1A:subject']);
+  await assign(ADMIN, MATH_T, row(5), { homeroom: false, subject_ids: [] });
+  await assign(ADMIN, MATH_T, row(4), { homeroom: false, subject_ids: [ids.math] });
+  assert.deepEqual(await work(MATH_T), ['1A:subject']);
+  assert.deepEqual(await work(HOMEROOM), ['1A:homeroom']); // not touched
+});
+
+test('what another teacher has changes only when the admin agrees', async () => {
+  await refuses(assign(ADMIN, OTHER_T, row(4), { homeroom: false, subject_ids: [ids.math] }), 'has_teacher');
+  await refuses(assign(ADMIN, OTHER_T, row(4), { homeroom: true, subject_ids: [] }), 'has_teacher');
+  assert.deepEqual(await work(MATH_T), ['1A:subject']);
+  await assign(ADMIN, OTHER_T, row(4), { homeroom: true, subject_ids: [ids.math], replace: true });
+  assert.deepEqual([await work(MATH_T), await work(HOMEROOM)], [[], []]);
+});
+
+test('wrong assignments are refused', async () => {
+  const none = { homeroom: false, subject_ids: [] };
+  for (const who of [MATH_T, PARENT, KID]) {
+    await refuses(assign(who, MATH_T, row(4), none), 'forbidden');
+    await refuses(call(who, 'GET', `/teachers/${MATH_T}/classes`), 'forbidden');
+  }
+  await refuses(assign(ADMIN, KID, row(4), none), 'not_found');
+  await refuses(assign(ADMIN, MATH_T, row(6), none), 'not_found'); // last year
+  await refuses(assign(ADMIN, MATH_T, row(4), { homeroom: false, subject_ids: [ids.phy] }), 'invalid'); // not in grade 1
+  await refuses(assign(ADMIN, MATH_T, row(4), { subject_ids: [] }), 'invalid');
+  await db.query(`delete from teacher_stages where teacher_id = $1 and stage_id = (select stage_id from levels where code = 'G7')`, [MATH_T]);
+  await refuses(assign(ADMIN, MATH_T, row(7), { homeroom: true, subject_ids: [] }), 'wrong_stage');
+});

@@ -629,5 +629,15 @@
   "err_start_before_birth": "Must be after the date of birth.",
   "err_staff_code": "Another teacher already has this ID.",
   "by_level": "By grade level",
-  "by_class": "By class"
+  "by_class": "By class",
+  "bio": "Short bio",
+  "bio_hint": "For example teaching experience and training. Up to 1000 characters.",
+  "assign_classes": "Assign classes",
+  "add_teacher": "Add teacher",
+  "assign_hint": "Tick what this teacher does in the class, then save. For the current academic year only.",
+  "assign_no_class": "No class yet in the stages of this teacher. Check the stages on the Accounts page, or add a class.",
+  "choose_all_subjects": "Tick all subjects",
+  "now_has": "Now:",
+  "take_over_question": "Some of these already have another teacher. Change to this teacher?",
+  "err_has_teacher": "Another teacher already has this. Check again."
 }
