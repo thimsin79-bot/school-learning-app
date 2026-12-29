@@ -189,7 +189,7 @@ try {
   seen = await errors();
   check('4: year: every wrong field is marked', ['name', 'end_date', 's1_start', 's1_end'].every((k) => seen[k]) && Object.keys(seen).length === 4 && await focused() === 'name', seen);
   await page.click('#lang-en');
-  await page.waitForFunction(() => document.querySelector('#panel h2').textContent === 'Add school year');
+  await page.waitForFunction(() => document.querySelector('#panel h2').textContent === 'Add academic year');
   check('4: messages follow the language', (await errors()).name === 'Fill in this box.', await errors());
   await page.click('#lang-km');
   await go('accounts');

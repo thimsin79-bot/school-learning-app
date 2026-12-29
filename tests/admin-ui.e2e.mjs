@@ -276,7 +276,7 @@ try {
   const inUse = await result();
   check('years: a year in use cannot be deleted, and the message says why', inUse.error && inUse.text.includes('កំពុងប្រើ'), inUse);
   await page.click('#lang-en');
-  await page.waitForFunction(() => document.querySelector('#list h2').textContent === 'School years');
+  await page.waitForFunction(() => document.querySelector('#list h2').textContent === 'Academic Year');
   await go('students');
   await layout('students in English');
   await page.click('#lang-km');
