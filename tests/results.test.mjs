@@ -88,8 +88,8 @@ const ranks = async (...where) => (await list(...where)).map((l) => l.rank);
 const own = (who, student = S[0]) => call(who, 'GET', `/learners/${student}/results`);
 
 test('grades: the bands of BUILD-APP.md on the full number', async () => {
-  const { rows } = await db.query(`select string_agg(public.result_grade(x), '' order by n) as g
-    from unnest(array[10, 9, 8.999, 8, 7, 6, 5, 4.999, 0]) with ordinality v(x, n)`);
+  const { rows } = await db.query(`select string_agg(public.result_grade(x, g), '' order by n) as g
+    from unnest(array[10, 9, 8.999, 8, 7, 6, 5, 4.999, 0]) with ordinality v(x, n), public.grading_rules g`);
   assert.equal(rows[0].g, 'AABBCDEFF');
 });
 

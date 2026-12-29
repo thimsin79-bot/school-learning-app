@@ -41,9 +41,12 @@ const DB_ERRORS = {
   HW001: [409, 'work_marked'],
   // Raised by the timetable rules.
   TT001: [400, 'bad_timetable'],
+  // Raised by the grading rules.
+  GR001: [409, 'rules_locked'],
   // Raised by the teacher rules.
   TR001: [400, 'wrong_stage'],
   TR002: [409, 'stage_in_use'],
+  TR003: [400, 'wrong_role'],
 };
 
 export function toApiError(err) {

@@ -168,7 +168,7 @@ export function render(left, panel) {
   const noMonths = period.kind === 'semester' && !byId(klass.terms, period.term_id).test_months.length;
   panel.append(el('h2', {}, `${klass.name}, ${period.label}`),
     ...statusBar(klass, period, status).filter(Boolean),
-    el('p', { class: 'note' }, t(noMonths ? 'no_test_months' : 'average_hint')),
+    el('p', { class: 'note' }, t(noMonths ? 'no_test_months' : data.absent_counts === false ? 'average_hint_absent_out' : 'average_hint')),
     // The table is wider than a phone; only the table scrolls sideways.
     el('div', { class: 'averages', tabindex: '0', role: 'region', 'aria-label': t('results') }, el('table', {},
       el('thead', {}, el('tr', {}, [t('student'), ...heads.map(([label]) => label)].map((label) => el('th', { scope: 'col' }, label)))),

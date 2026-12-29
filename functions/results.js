@@ -2,6 +2,7 @@
 // The database calculates and decides who sees what (BUILD-APP.md sections 6 and 9).
 import { many, one } from './db.js';
 import { ApiError } from './errors.js';
+import { classRules } from './settings.js';
 import { isUuid } from './validate.js';
 
 // Numbers are compared in full and rounded to 2 decimals only for the browser.
@@ -27,6 +28,7 @@ async function classResults(db, { params }) {
   return {
     can_manage: access.can_manage,
     sees_drafts: access.sees_drafts,
+    absent_counts: (await classRules(db, params.id)).absent_counts,
     periods: periods.map(({ id, ...p }) => p),
     lines,
     students: await many(db, `select id, student_code, full_name_km, full_name_en from public.students

@@ -9,8 +9,10 @@ import { QUIZ_ROUTES } from './quizzes.js';
 import { REPORT_ROUTES } from './reports.js';
 import { RESULT_ROUTES } from './results.js';
 import { SCORE_ROUTES } from './scores.js';
+import { SETTINGS_ROUTES } from './settings.js';
 import { DETAILS_JSON, saveDetails } from './student-details.js';
 import { importStudents } from './student-import.js';
+import { TEACHER_ROUTES } from './teachers.js';
 import { TIMETABLE_ROUTES } from './timetable.js';
 import { date, isDate, isUuid, optionalText, optionalUuid, sex, studentCode, text, uuid } from './validate.js';
 
@@ -420,6 +422,8 @@ const ROUTES = [
   ...QUIZ_ROUTES,
   ...ASSIGNMENT_ROUTES,
   ...TIMETABLE_ROUTES,
+  ...SETTINGS_ROUTES,
+  ...TEACHER_ROUTES,
   ...SCORE_ROUTES,
   ...RESULT_ROUTES,
   ...ATTENDANCE_ROUTES,

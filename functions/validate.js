@@ -41,6 +41,15 @@ export function sex(value) {
   return value;
 }
 
+// A small picture inside a data address, about 110 KB. The browser makes it small first.
+export function optionalPicture(value, code) {
+  if (value == null || value === '') return null;
+  if (typeof value !== 'string' || value.length > 150_000 || !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(value)) {
+    throw new ApiError(400, code);
+  }
+  return value;
+}
+
 export function studentCode(value) {
   const code = text(value, 30);
   if (!/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(code)) throw new ApiError(400, 'bad_code');

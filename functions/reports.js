@@ -2,6 +2,7 @@
 // each subject and the days absent. For admins and the homeroom teacher.
 import { many } from './db.js';
 import { ApiError } from './errors.js';
+import { classRules } from './settings.js';
 
 // With a month: that monthly test. With only a term: the semester exam. Without: the year,
 // which has no scores of its own.
@@ -11,6 +12,7 @@ async function report(db, { params }) {
   if (!head) throw new ApiError(403, 'forbidden');
   return {
     ...head,
+    rules: await classRules(db, id),
     subjects: await many(db, 'select id, name_km, name_en, max_score::float8 as max_score, hours, hours_of from public.report_subjects($1)', [id]),
     students: await many(db, `
       select s.id, s.sex, s.birth_date::text as birth_date, s.full_name_en as latin

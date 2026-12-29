@@ -577,3 +577,13 @@ form:has([name='role']):not(:has([name='role'][value='teacher']:checked)) .stage
 .create .field.weekdays { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
 .field.weekdays legend { float: left; width: 100%; }
 .week-box + .plain { margin-bottom: 1.5rem; }
+
+/* Settings */
+.create .field.marks { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); }
+.create .field.marks legend { grid-column: 1 / -1; }
+.picture-box { display: flex; align-items: center; gap: 1rem; min-height: 5rem; margin-bottom: 0.5rem; }
+.picture-box img { max-width: 10rem; max-height: 5rem; object-fit: contain; }
+.picture-field.photo img { max-width: 6rem; max-height: 7.5rem; border-radius: 6px; }
+.picture-field.photo { grid-column: 1 / -1; }
+.work-list { margin: 0; padding: 0; list-style: none; }
+.work-list li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0; border-bottom: 1px solid var(--rule); }
