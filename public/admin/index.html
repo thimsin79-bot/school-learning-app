@@ -23,30 +23,45 @@
 
   <div id="content" hidden>
     <div class="menu">
-      <div class="menu-inner">
-        <nav class="tabs">
-          <a href="#home" data-i18n="main_menu">ម៉ឺនុយ</a>
-          <a href="#students" data-i18n="students">សិស្ស</a>
-          <a href="#teachers" data-i18n="teachers">គ្រូ</a>
-          <a href="#classes" data-i18n="classes">ថ្នាក់</a>
-          <a href="#subjects" data-i18n="subjects">មុខវិជ្ជា</a>
-          <a href="#timetable" data-i18n="timetable">កាលវិភាគ</a>
-          <a href="#lessons" data-i18n="lessons">មេរៀន</a>
-          <a href="#quizzes" data-i18n="quizzes">លំហាត់</a>
-          <a href="#assignments" data-i18n="assignments">កិច្ចការផ្ទះ</a>
-          <a href="#scores" data-i18n="scores">ពិន្ទុ</a>
-          <a href="#attendance" data-i18n="attendance">វត្តមាន</a>
-          <a href="#results" data-i18n="results">លទ្ធផល</a>
-          <a href="#years" data-i18n="years">ឆ្នាំសិក្សា</a>
-          <a href="#accounts" data-i18n="accounts">គណនី</a>
-          <a href="#settings" data-i18n="settings">ការកំណត់</a>
-        </nav>
-        <div id="year"></div>
-      </div>
+      <button type="button" id="menu-btn" aria-expanded="false" aria-controls="sidebar"></button>
     </div>
 
     <div class="frame">
-      <nav class="side" id="side" hidden></nav>
+      <aside class="sidebar" id="sidebar">
+        <div id="year"></div>
+        <nav class="tabs">
+          <div>
+            <a href="#home" data-i18n="main_menu">ម៉ឺនុយ</a>
+          </div>
+          <div>
+            <a href="#students" data-i18n="students">សិស្ស</a>
+            <a href="#teachers" data-i18n="teachers">គ្រូ</a>
+            <a href="#accounts" data-i18n="accounts">គណនី</a>
+          </div>
+          <div>
+            <a href="#classes" data-i18n="classes">ថ្នាក់</a>
+            <a href="#subjects" data-i18n="subjects">មុខវិជ្ជា</a>
+            <a href="#timetable" data-i18n="timetable">កាលវិភាគ</a>
+            <a href="#lessons" data-i18n="lessons">មេរៀន</a>
+            <a href="#quizzes" data-i18n="quizzes">លំហាត់</a>
+            <a href="#assignments" data-i18n="assignments">កិច្ចការផ្ទះ</a>
+          </div>
+          <div>
+            <a href="#scores" data-i18n="scores">ពិន្ទុ</a>
+            <a href="#attendance" data-i18n="attendance">វត្តមាន</a>
+            <a href="#results" data-i18n="results">លទ្ធផល</a>
+          </div>
+          <div>
+            <a href="#years" data-i18n="years">ឆ្នាំសិក្សា</a>
+            <a href="#settings" data-i18n="settings">ការកំណត់</a>
+          </div>
+        </nav>
+        <details class="levels">
+          <summary data-i18n="by_level">តាមកម្រិតថ្នាក់</summary>
+          <nav class="side" id="side" hidden></nav>
+        </details>
+      </aside>
+      <div class="backdrop" id="backdrop" hidden></div>
       <main class="desk">
         <section class="register" id="list"></section>
         <section class="create" id="panel"></section>

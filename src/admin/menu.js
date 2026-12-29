@@ -1,4 +1,4 @@
-// The main menu, on its own page and beside every page on wide screens.
+// The main menu, on its own page and folded in the sidebar.
 // sections: [{ name, rows: [{ id, name, note, links: [{ page, open }] }] }]
 // open chooses the class or level on that page; without it the function is off.
 import { canLeave, el, t } from './ui.js';
@@ -32,7 +32,8 @@ export function drawPage(left, panel, sections) {
 }
 
 export function drawSide(node, sections) {
-  const place = node.scrollTop;
+  const frame = node.closest('.sidebar');
+  const place = frame.scrollTop;
   node.hidden = !sections.length;
   node.replaceChildren(...sections.map((s) => el('section', {}, s.name && el('h3', {}, s.name),
     s.rows.map((row) => (row.name
@@ -41,5 +42,5 @@ export function drawSide(node, sections) {
         else if (openRow === row.id) openRow = null;
       } }, el('summary', {}, el('strong', {}, row.name), row.note && el('small', {}, row.note)), links(row))
       : links(row))))));
-  node.scrollTop = place;
+  frame.scrollTop = place;
 }

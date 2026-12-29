@@ -23,24 +23,37 @@
 
   <div id="content" hidden>
     <div class="menu">
-      <div class="menu-inner">
-        <nav class="tabs">
-          <a href="#home" data-i18n="main_menu">ម៉ឺនុយ</a>
-          <a href="#timetable" data-i18n="timetable">កាលវិភាគ</a>
-          <a href="#lessons" data-i18n="lessons">មេរៀន</a>
-          <a href="#quizzes" data-i18n="quizzes">លំហាត់</a>
-          <a href="#assignments" data-i18n="assignments">កិច្ចការផ្ទះ</a>
-          <a href="#scores" data-i18n="scores">ពិន្ទុ</a>
-          <a href="#attendance" data-i18n="attendance">វត្តមាន</a>
-          <a href="#results" data-i18n="results">លទ្ធផល</a>
-          <a href="#students" data-i18n="students">សិស្ស</a>
-          <a href="#profile" data-i18n="profile">ប្រវត្តិរូប</a>
-        </nav>
-      </div>
+      <button type="button" id="menu-btn" aria-expanded="false" aria-controls="sidebar"></button>
     </div>
 
     <div class="frame">
-      <nav class="side" id="side" hidden></nav>
+      <aside class="sidebar" id="sidebar">
+        <nav class="tabs">
+          <div>
+            <a href="#home" data-i18n="main_menu">ម៉ឺនុយ</a>
+            <a href="#timetable" data-i18n="timetable">កាលវិភាគ</a>
+          </div>
+          <div>
+            <a href="#lessons" data-i18n="lessons">មេរៀន</a>
+            <a href="#quizzes" data-i18n="quizzes">លំហាត់</a>
+            <a href="#assignments" data-i18n="assignments">កិច្ចការផ្ទះ</a>
+          </div>
+          <div>
+            <a href="#scores" data-i18n="scores">ពិន្ទុ</a>
+            <a href="#attendance" data-i18n="attendance">វត្តមាន</a>
+            <a href="#results" data-i18n="results">លទ្ធផល</a>
+          </div>
+          <div>
+            <a href="#students" data-i18n="students">សិស្ស</a>
+            <a href="#profile" data-i18n="profile">ប្រវត្តិរូប</a>
+          </div>
+        </nav>
+        <details class="levels" open>
+          <summary data-i18n="by_class">តាមថ្នាក់</summary>
+          <nav class="side" id="side" hidden></nav>
+        </details>
+      </aside>
+      <div class="backdrop" id="backdrop" hidden></div>
       <main class="desk">
         <section class="register" id="list"></section>
         <section class="create" id="panel"></section>

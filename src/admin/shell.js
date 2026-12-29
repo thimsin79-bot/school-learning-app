@@ -22,7 +22,11 @@ function drawMenu() {
     else a.removeAttribute('aria-current');
   });
   const all = app.setup?.years ?? [];
-  $('side').setAttribute('aria-label', t('main_menu'));
+  const title = document.querySelector('.tabs [aria-current]').textContent;
+  $('menu-btn').textContent = title;
+  $('menu-btn').setAttribute('aria-label', `${t('main_menu')}: ${title}`);
+  document.querySelector('.tabs').setAttribute('aria-label', t('main_menu'));
+  $('side').setAttribute('aria-label', document.querySelector('.levels > summary').textContent);
   if (menuYear !== undefined) drawSide($('side'), area.menu.sections());
   $('year')?.replaceChildren(...(all.length ? [select(
     { 'aria-label': t('year'), onchange: (e) => {
@@ -104,8 +108,27 @@ async function setLang(lang) {
   $('lang-km').classList.toggle('active', lang === 'km');
   $('lang-en').classList.toggle('active', lang === 'en');
 }
+// The sidebar of small screens. On wide screens it is always there and this changes nothing.
+function openMenu(isOpen) {
+  if (document.body.classList.contains('menu-open') === isOpen) return;
+  document.body.classList.toggle('menu-open', isOpen);
+  $('menu-btn').setAttribute('aria-expanded', String(isOpen));
+  $('backdrop').hidden = !isOpen;
+  document.querySelector('.desk').inert = isOpen;
+  if (isOpen) document.querySelector('.tabs [aria-current]').focus();
+  else $('menu-btn').focus({ preventScroll: true });
+}
+function watchMenu() {
+  $('menu-btn').addEventListener('click', () => openMenu(true));
+  $('backdrop').addEventListener('click', () => openMenu(false));
+  document.addEventListener('keydown', (event) => { if (event.key === 'Escape') openMenu(false); });
+  $('sidebar').addEventListener('click', (event) => { if (event.target.closest('a')) openMenu(false); });
+  window.matchMedia('(min-width: 1280px)').addEventListener('change', () => openMenu(false));
+}
+
 export async function start(options) {
   area = options;
+  watchMenu();
   for (const lang of ['km', 'en']) {
     $(`lang-${lang}`).addEventListener('click', async () => {
       await setLang(lang);

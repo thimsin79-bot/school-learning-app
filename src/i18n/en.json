@@ -627,5 +627,7 @@
   "set_by_admin": "Set by the admin",
   "err_birth_date": "The date of birth is not right.",
   "err_start_before_birth": "Must be after the date of birth.",
-  "err_staff_code": "Another teacher already has this ID."
+  "err_staff_code": "Another teacher already has this ID.",
+  "by_level": "By grade level",
+  "by_class": "By class"
 }
