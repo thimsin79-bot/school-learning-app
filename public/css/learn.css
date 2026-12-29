@@ -126,3 +126,4 @@ article iframe { display: block; width: 100%; aspect-ratio: 16 / 9; height: auto
 .results p { margin: 0.25rem 0 0; overflow-wrap: anywhere; }
 .results dt { font-size: 0.9375rem; color: var(--ink-soft); }
 .results dd { margin: 0; font-weight: 700; }
+.results-link { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; }

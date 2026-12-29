@@ -2,6 +2,7 @@
    a red margin and a roll number. Colours match the login page. */
 @import url('fonts.css');
 @import url('print.css');
+@import url('icons.css');
 
 :root {
   --uniform: #17408b;
@@ -102,9 +103,11 @@ body:has(#content[hidden]) .account { visibility: hidden; }
 .tabs a {
   flex: none;
   display: grid;
-  place-items: center;
-  min-height: 48px;
-  padding: 0 0.625rem;
+  place-content: center;
+  justify-items: center;
+  min-height: 60px;
+  padding: 0.25rem 0.625rem 0;
+  line-height: 1.5;
   border-bottom: 3px solid transparent;
   font-weight: 600;
   color: var(--ink-soft);
@@ -115,7 +118,7 @@ body:has(#content[hidden]) .account { visibility: hidden; }
 .tabs a:focus-visible { outline-offset: -4px; box-shadow: none; outline-color: var(--uniform); }
 #year { flex: 0 1 auto; min-width: 0; }
 #year select { min-height: 44px; margin: 2px 0; }
-#panel { scroll-margin-top: 104px; }
+#panel { scroll-margin-top: 116px; }
 
 /* Register */
 .register { min-width: 0; padding: 1.25rem var(--gutter) 2.5rem; }
@@ -310,7 +313,7 @@ div.field > label, legend { display: block; padding: 0; margin-bottom: 0.25rem; 
 
 /* Wide screens: register on the left, form always in reach on the right */
 @media (min-width: 960px) {
-  #panel { scroll-margin-top: 70px; }
+  #panel { scroll-margin-top: 82px; }
   .desk {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 25rem;
@@ -329,9 +332,9 @@ div.field > label, legend { display: block; padding: 0; margin-bottom: 0.25rem; 
   h2 { font-size: 1.375rem; }
 }
 /* The form stays beside the row that was picked, however long the list is.
-   142px: the bars above it before the page is scrolled, so Save is never cut off. */
+   154px: the bars above it before the page is scrolled, so Save is never cut off. */
 @media (min-width: 960px) {
-  .create { position: sticky; top: 64px; max-height: calc(100vh - 142px); overflow-y: auto; }
+  .create { position: sticky; top: 76px; max-height: calc(100vh - 154px); overflow-y: auto; }
 }
 
 /* Lesson editor */
@@ -464,7 +467,7 @@ form:has([name='role']):not(:has([name='role'][value='teacher']:checked)) .stage
 }
 /* The menu needs two lines here, so the form is shorter and Save stays in view. */
 @media (min-width: 960px) and (max-width: 1099px) {
-  .create:has(.home) { max-height: calc(100vh - 190px); }
+  .create:has(.home) { max-height: calc(100vh - 202px); }
 }
 
 /* Main menu: one row for each grade level, with its functions */
@@ -476,7 +479,7 @@ form:has([name='role']):not(:has([name='role'][value='teacher']:checked)) .stage
 .grade small { font-size: 0.9375rem; color: var(--ink-soft); }
 .functions { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 0.5rem; }
 .stage > .functions { margin-top: 0.625rem; }
-.functions > * { display: grid; place-items: center; min-height: 44px; padding: 0.25rem 0.5rem; border-radius: 6px; line-height: 1.4; text-align: center; }
+.functions > * { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.125rem; min-height: 64px; padding: 0.375rem 0.5rem; border-radius: 6px; line-height: 1.4; text-align: center; }
 .functions a { background: var(--field); font-weight: 600; color: var(--uniform); text-decoration: none; }
 .functions a:hover { background: var(--uniform); color: #fff; }
 .functions .off { color: var(--ink-soft); }
@@ -498,8 +501,8 @@ form:has([name='role']):not(:has([name='role'][value='teacher']:checked)) .stage
   .side {
     display: block;
     position: sticky;
-    top: 49px; /* under the row of pages */
-    height: calc(100vh - 49px);
+    top: 61px; /* under the row of pages */
+    height: calc(100vh - 61px);
     overflow-y: auto;
     padding: 1.25rem 0.75rem 2rem var(--gutter);
     border-right: 1px solid var(--rule);
@@ -515,7 +518,7 @@ form:has([name='role']):not(:has([name='role'][value='teacher']:checked)) .stage
   .side summary small { display: block; font-size: 0.875rem; color: var(--ink-soft); }
   .side details[open] summary { background: var(--field); }
   .side .functions { grid-template-columns: minmax(0, 1fr); gap: 0; margin: 0 0 0.5rem 0.5rem; border-left: 2px solid var(--rule); }
-  .side .functions > * { place-items: center start; min-height: 40px; padding: 0.25rem 0.75rem; border-radius: 0 6px 6px 0; font-size: 1rem; text-align: left; }
+  .side .functions > * { flex-direction: row; justify-content: flex-start; gap: 0.625rem; min-height: 40px; padding: 0.25rem 0.75rem; border-radius: 0 6px 6px 0; font-size: 1rem; text-align: left; }
   .side .functions a { background: none; }
   .side .functions a:hover { background: var(--uniform); }
 }

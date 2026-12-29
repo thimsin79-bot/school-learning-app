@@ -7,7 +7,7 @@ let openRow = null; // the row that is unfolded at the side
 
 const links = (row) => el('div', { class: 'functions' }, row.links.map(({ page, open }) => (open
   ? el('a', { href: `#${page}`, onclick: (event) => go(event, page, open) }, t(page))
-  : el('span', { class: 'off' }, t(page)))));
+  : el('span', { class: 'off', 'data-page': page }, t(page)))));
 
 let again = () => {}; // opens the page that is already shown once more
 export const onSamePage = (work) => { again = work; };
