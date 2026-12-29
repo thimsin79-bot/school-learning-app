@@ -173,3 +173,13 @@ article iframe { display: block; width: 100%; aspect-ratio: 16 / 9; height: auto
 .add-photo:focus-within { outline: 3px solid var(--chalk-yellow); outline-offset: 2px; }
 .learn > .answer, .teacher-says p { background: var(--field); }
 .teacher-says p { margin: 0; padding: 0.75rem; border-radius: 6px; white-space: pre-line; overflow-wrap: anywhere; }
+
+/* Timetable: a card for each day */
+.week-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 0.875rem; }
+.week-days section { padding: 0.75rem 1rem; border-radius: 8px; background: var(--field); }
+.week-days .today { outline: 3px solid var(--chalk-yellow); }
+.week-days h3 { margin: 0 0 0.375rem; }
+.week-days ol { margin: 0; padding: 0; list-style: none; }
+.week-days li { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.875rem; padding: 0.375rem 0; border-top: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
+.week-days li small { display: block; font-size: 0.9375rem; color: var(--ink-soft); }
+.week-days li > span { white-space: nowrap; }

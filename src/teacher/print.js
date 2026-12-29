@@ -276,6 +276,10 @@ export const printRoster = (groups) => toPaper(groups.map((g) => el('section', {
   el('p', { class: 'center' }, `${t('year')} ${num(g.year)}`),
   rosterTable(g.students))), `${t('student_list')} ${groups.map((g) => g.name).join(' ')}`.slice(0, 100));
 
+// One week on a landscape sheet.
+export const printWeek = (title, under, table) => toPaper([el('section', { class: 'paper list week-paper' },
+  el('h1', {}, title), el('p', { class: 'center' }, under), table)], title);
+
 // Shows the pages only on paper, and opens the print window.
 async function toPaper(pages, fileName) {
   document.getElementById('print')?.remove();

@@ -5,6 +5,7 @@ import { api, apiGet } from '../api.js';
 import { applyLang, currentLang } from '../i18n.js';
 import { homeworkList, homeworkView, leaveHomework, waiting } from './homework.js';
 import { leaveQuiz, quizView } from './quiz.js';
+import { DAYS, dayName, entryAt, hoursOf, subjectBox, today } from '../week.js';
 import { app, byId, day, el, errorKey, nameOf, num, t } from '../admin/ui.js';
 
 const role = document.body.dataset.role;
@@ -17,6 +18,7 @@ let lesson = null;
 let results = []; // published results of the learner, newest first
 let tasks = []; // homework, what is not sent first
 let task = null; // the open homework
+let week = null; // timetable of the class, null without a class
 let attendance = null; // { counts, days } of the learner this year
 let state = 'loading'; // loading, ready, or an error key
 let turn = 0;
@@ -54,6 +56,7 @@ function draw() {
   else if (view === 'subject' && lessons.some((l) => l.subject_id === id)) root.replaceChildren(...subjectView(id));
   else if (view === 'homework' && task) root.replaceChildren(...homeworkView({ learner, task, redraw: draw, onSent: (done) => Object.assign(byId(tasks, done.id) ?? {}, { is_sent: true, is_late: done.is_late }) }));
   else if (view === 'homework') root.replaceChildren(...homeworkList(tasks));
+  else if (view === 'timetable') root.replaceChildren(...weekView());
   else if (view === 'results') root.replaceChildren(...resultsView());
   else if (view === 'attendance') root.replaceChildren(...attendanceView());
   else root.replaceChildren(...homeView());
@@ -70,6 +73,7 @@ function homeView() {
       ? `${t('class')} ${learner.class_name}${lessons.length ? `, ${t('lessons_done')} ${num(doneOf(lessons))}/${num(lessons.length)}` : ''}`
       : t('no_class_yet')),
     tasks.length > 0 && el('a', { class: `${waiting(tasks).length ? 'main' : 'plain'} results-link`, href: '#homework' }, `${t('assignments')}${waiting(tasks).length ? ` (${num(waiting(tasks).length)})` : ''}`),
+    week?.entries.length > 0 && el('a', { class: 'plain results-link', href: '#timetable' }, t('timetable')),
     results.length > 0 && el('a', { class: 'plain results-link', href: '#results' }, t('results')),
     taken() > 0 && el('a', { class: 'plain results-link', href: '#attendance' }, t('attendance')),
     learner.class_name && !lessons.length && el('p', { class: 'note' }, t('no_lessons')),
@@ -117,6 +121,20 @@ function attendanceView() {
     days.length > 0 && el('h3', {}, t('days_not_present')),
     days.length > 0 && el('ul', { class: 'results' }, days.map((d) => el('li', {},
       el('strong', {}, day(d.date)), el('p', {}, [t(`att_${d.status}`), d.note].filter(Boolean).join(', '))))),
+  ].filter(Boolean);
+}
+
+// One list for each day, today first in view: a table does not fit a phone.
+function weekView() {
+  const days = (week?.weekdays ?? []).filter((d) => week.entries.some((e) => e.weekday === d));
+  return [
+    back('#', t('home')),
+    el('h2', {}, `${t('timetable')}${week ? ` ${week.name}` : ''}`),
+    !days.length && el('p', { class: 'note' }, t('no_timetable')),
+    el('div', { class: 'week-days' }, DAYS.filter((d) => days.includes(d)).map((d) => el('section', { class: d === today() ? 'today' : null },
+      el('h3', {}, dayName(d), d === today() && el('small', {}, ` (${t('today')})`)),
+      el('ol', {}, week.periods.filter((p) => entryAt(week, d, p)).map((p) => el('li', {}, el('span', {}, hoursOf(p)), el('div', {}, subjectBox(entryAt(week, d, p)))))))),
+    ),
   ].filter(Boolean);
 }
 
@@ -221,11 +239,12 @@ async function load() {
         if (err.code === 'not_found') return null;
         throw err;
       };
-      const [list, marks, register, homework, one, work] = await Promise.all([
+      const [list, marks, register, homework, table, one, work] = await Promise.all([
         apiGet(`/learners/${learner.id}/lessons`),
         apiGet(`/learners/${learner.id}/results`),
         apiGet(`/learners/${learner.id}/attendance`),
         apiGet(`/learners/${learner.id}/assignments`),
+        apiGet(`/learners/${learner.id}/timetable`),
         view === 'lesson' || view === 'quiz' ? apiGet(`/learners/${learner.id}/lessons/${id}`).catch(found) : null,
         view === 'homework' && id ? apiGet(`/learners/${learner.id}/assignments/${id}`).catch(found) : null,
       ]);
@@ -235,6 +254,7 @@ async function load() {
       attendance = register;
       lesson = one;
       tasks = homework;
+      week = table;
       task = work;
     }
     state = 'ready';

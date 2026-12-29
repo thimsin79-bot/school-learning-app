@@ -11,11 +11,12 @@ import * as assignments from '../teacher/assignments.js';
 import * as attendance from '../teacher/attendance.js';
 import * as results from '../teacher/results.js';
 import * as scores from '../teacher/scores.js';
+import * as timetable from '../teacher/timetable.js';
 import * as years from './years.js';
 
 await start({
   role: 'admin',
-  pages: { home, students, classes, subjects, lessons, quizzes, assignments, scores, attendance, results, years, accounts },
+  pages: { home, students, classes, subjects, timetable, lessons, quizzes, assignments, scores, attendance, results, years, accounts },
   menu: home,
   loadSetup: () => apiGet('/setup'),
 });

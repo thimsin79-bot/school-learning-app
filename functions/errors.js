@@ -39,6 +39,8 @@ const DB_ERRORS = {
   QZ002: [409, 'already_sent'],
   // Raised by the homework rules.
   HW001: [409, 'work_marked'],
+  // Raised by the timetable rules.
+  TT001: [400, 'bad_timetable'],
   // Raised by the teacher rules.
   TR001: [400, 'wrong_stage'],
   TR002: [409, 'stage_in_use'],

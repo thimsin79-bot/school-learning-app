@@ -4,6 +4,7 @@ import * as assignments from '../teacher/assignments.js';
 import * as attendance from '../teacher/attendance.js';
 import * as results from '../teacher/results.js';
 import * as scores from '../teacher/scores.js';
+import * as timetable from '../teacher/timetable.js';
 import * as classPage from './classes.js';
 import * as lessons from './lessons.js';
 import * as quizzes from './quizzes.js';
@@ -39,6 +40,7 @@ function levelRow({ value, label, level }) {
       { page: 'students', open: own.length > 0 && (() => students.showLevel(value)) },
       { page: 'classes', open: () => classPage.showLevel(value) },
       { page: 'subjects', open: () => subjects.showLevel(value) },
+      { page: 'timetable', open: withClass(timetable, thisYear && own[0]?.id) },
       { page: 'lessons', open: () => lessons.showLevel(value) },
       { page: 'quizzes', open: () => quizzes.showLevel(value) },
       { page: 'assignments', open: withClass(assignments, thisYear && own[0]?.id) },

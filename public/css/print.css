@@ -59,6 +59,11 @@
   #print .card .three { grid-template-columns: repeat(3, 1fr); gap: 0.5mm 6mm; }
   #print .card td[rowspan] { vertical-align: middle; }
 
+  /* The week of a class or teacher */
+  #print .week-paper { font-size: 11pt; }
+  #print .week-paper :is(th, td) { height: 12mm; }
+  #print .week-paper small { display: block; font-size: 8.5pt; }
+
   /* Follow-up book: two months beside each other, in the blue of the school's own sheet */
   #print .book { font-size: 9pt; line-height: 1.5; color: #1414b8; }
   #print .book .owner { font-size: 8.5pt; white-space: pre-wrap; }

@@ -11,6 +11,7 @@ import { RESULT_ROUTES } from './results.js';
 import { SCORE_ROUTES } from './scores.js';
 import { DETAILS_JSON, saveDetails } from './student-details.js';
 import { importStudents } from './student-import.js';
+import { TIMETABLE_ROUTES } from './timetable.js';
 import { date, isDate, isUuid, optionalText, optionalUuid, sex, studentCode, text, uuid } from './validate.js';
 
 // RLS already stops everyone else; this gives them a clear 403.
@@ -418,6 +419,7 @@ const ROUTES = [
   ...LESSON_ROUTES,
   ...QUIZ_ROUTES,
   ...ASSIGNMENT_ROUTES,
+  ...TIMETABLE_ROUTES,
   ...SCORE_ROUTES,
   ...RESULT_ROUTES,
   ...ATTENDANCE_ROUTES,

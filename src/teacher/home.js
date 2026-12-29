@@ -10,6 +10,7 @@ import * as attendance from './attendance.js';
 import * as results from './results.js';
 import * as scores from './scores.js';
 import * as students from './students.js';
+import * as timetable from './timetable.js';
 
 export const wide = true;
 let classes = [];
@@ -36,6 +37,7 @@ function classRow(c) {
     note: levelTrackName({ name_km: c.level_km, name_en: c.level_en }, { code: c.track_code, name_km: c.track_km, name_en: c.track_en }),
     links: [
       { page: 'students', open: () => students.showClass(c.id) },
+      { page: 'timetable', open: () => timetable.showClass(c.id) },
       { page: 'lessons', open: places.has(level) && (() => lessons.showLevel(level)) },
       { page: 'quizzes', open: places.has(level) && (() => quizzes.showLevel(level)) },
       { page: 'assignments', open: byId(given, c.id) && (() => assignments.showClass(c.id)) },

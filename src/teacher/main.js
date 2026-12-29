@@ -7,5 +7,6 @@ import * as quizzes from '../admin/quizzes.js';
 import * as results from './results.js';
 import * as scores from './scores.js';
 import * as students from './students.js';
+import * as timetable from './timetable.js';
 
-await start({ role: 'teacher', pages: { home, lessons, quizzes, assignments, scores, attendance, results, students }, menu: home, loadSetup: async () => ({}) });
+await start({ role: 'teacher', pages: { home, timetable, lessons, quizzes, assignments, scores, attendance, results, students }, menu: home, loadSetup: async () => ({}) });
