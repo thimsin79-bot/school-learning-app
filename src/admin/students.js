@@ -34,6 +34,11 @@ function closeForm() {
   pick(() => setMode({ type: mode.from ?? 'students' }));
   if (!isForm()) window.scrollTo(0, listPlace);
 }
+// The button asks and closes at once; going back only tidies the browser's history.
+function leaveForm() {
+  closeForm();
+  if (!isForm() && window.history.state?.form) window.history.back();
+}
 window.addEventListener('popstate', () => {
   if (!isForm() || window.location.hash.slice(1) !== 'students') return;
   closeForm();
@@ -141,7 +146,7 @@ function newClass() {
 }
 
 function renderForm(left, panel) {
-  left.append(el('div', { class: 'tools' }, button('back_to_students', () => (window.history.state?.form ? window.history.back() : closeForm()))));
+  left.append(el('div', { class: 'tools' }, button('back_to_students', leaveForm)));
 
   const s = mode.type === 'edit' ? byId(students, mode.id) : null;
   const taken = new Set(students.filter((x) => x.id !== s?.id).map((x) => x.auth_user_id));

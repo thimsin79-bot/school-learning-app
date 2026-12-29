@@ -3,6 +3,7 @@ import { api, apiGet } from '../api.js';
 import { findPlace, placeTools } from './places.js';
 import { app, button, byId, canLeave, el, errorKey, form, nameOf, num, people, pick, register, remove, save, t, whole } from './ui.js';
 
+export const wide = 'form';
 const MB = 1024 * 1024;
 const FILES = {
   image: { max: 5 * MB, accept: 'image/jpeg,image/png,image/webp' },

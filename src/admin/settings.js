@@ -9,6 +9,7 @@ const GRADES = ['a', 'b', 'c', 'd', 'e'].map((g) => `grade_${g}`);
 const WORDS = ['word_good', 'word_fairly_good', 'word_medium'];
 
 export const needsYear = true;
+export const wide = 'form';
 let part = 'school'; // or 'rules'
 let school = null;
 let rules = null;

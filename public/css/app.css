@@ -363,7 +363,7 @@ textarea:focus-visible { outline: 3px solid var(--chalk-yellow); outline-offset:
 
 /* Score table: a full-width page with the choices above it */
 .note { margin: 0.5rem 0 0; }
-.choosers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0.75rem 1rem; }
+.choosers { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.75rem, 1fr)); gap: 0.5rem 0.75rem; }
 .choosers select { width: 100%; }
 .desk.wide .create form { display: block; }
 .scores { width: 100%; border-collapse: collapse; background: var(--page); border-radius: 6px; }
@@ -624,3 +624,70 @@ form:has([name='role']):not(:has([name='role'][value='teacher']:checked)) .stage
 .create .check { overflow-wrap: anywhere; line-height: 1.45; }
 .work-list span { flex: none; max-width: 45%; }
 .work-list strong { min-width: 0; text-align: right; overflow-wrap: anywhere; }
+
+/* Main menu with many levels: a tile for each, its functions open under the stage */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: 0.5rem; margin: 0.625rem 0 0; padding: 0; list-style: none; }
+.tiles button { display: grid; align-content: center; width: 100%; height: 100%; min-height: 60px; padding: 0.375rem 0.75rem; border: 0; border-radius: 6px; background: var(--field); line-height: 1.45; text-align: left; color: var(--uniform); }
+.tiles strong { font-weight: 600; }
+.tiles small { font-size: 0.875rem; color: var(--ink-soft); }
+.tiles button:hover strong { text-decoration: underline; text-underline-offset: 0.25em; }
+.tiles [aria-expanded='true'] { background: var(--uniform); color: #fff; }
+.tiles [aria-expanded='true'] small { color: #d5e0f5; }
+.tile-links { margin-top: 0.5rem; padding: 0.625rem 0.75rem 0.75rem; border: 2px solid var(--uniform); border-radius: 6px; scroll-margin-bottom: 1rem; }
+.tile-links > strong { display: block; margin-bottom: 0.375rem; }
+.side .hint { margin: 0 0 0.75rem 1.25rem; font-size: 0.875rem; }
+
+/* Below the wide layout the row with the menu button is the title of the page */
+@media (max-width: 1279px) {
+  #menu-btn { min-height: 48px; }
+  .register { padding-top: 0.75rem; }
+  .register-head .same { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .register-head:has(.same) { justify-content: flex-end; }
+  .register-head:has(.same):not(:has(.count:not(:empty))) { margin: 0; }
+}
+
+/* A long form over the full width, in columns, under its list. The page scrolls, not the form. */
+.desk.stacked .create form { display: grid; }
+.stacked .create form > :not(.field, .check), .stacked .create form > :is(.pair, .roles, .picture-field) { grid-column: 1 / -1; }
+.stacked .create form > .check { align-self: end; }
+.stacked .create:not(:has(form)) { min-height: 100vh; } /* room to scroll to while it loads */
+.to-list { margin-bottom: 0.75rem; }
+.mark-rest { margin: 0.25rem 0 0.5rem; }
+@media (min-width: 640px) {
+  .desk.wide .actions { display: flex; align-items: center; justify-content: flex-end; gap: 1rem; }
+  .desk.wide .actions .result { flex: 1; margin: 0; }
+  .desk.wide .actions .main { flex: none; width: auto; min-width: 14rem; padding: 0 1rem; min-height: 2.75rem; }
+}
+
+/* Short screens, such as a small laptop: more room for the students */
+@media (max-height: 640px) and (min-width: 640px) {
+  .bar-inner { padding-block: 0; }
+  .school-logo { height: 38px; }
+  .choosers .field > label { margin: 0; font-size: 0.875rem; line-height: 1.4; }
+  .choosers :is(input, select) { height: 2.375rem; min-height: 2.375rem; }
+  .desk.wide { padding-top: 0.25rem; gap: 0.625rem; }
+  .desk.wide .register { padding-top: 0.25rem; }
+  /* the choices above say the same */
+  .register:has(.choosers) + .create form > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .register:has(.choosers) + .create { padding-top: 0.25rem; }
+  .scores caption { padding: 0 0 0.25rem; font-size: 0.875rem; line-height: 1.5; }
+  .scores thead th { padding-block: 0.125rem; }
+  .desk.wide .actions { margin-top: 0.5rem; padding-block: 0.375rem; }
+}
+
+/* Phones: the choices and the save bar are lower, so the first students are in view */
+@media (max-width: 639px) {
+  .register:has(.choosers) { padding: 0.5rem var(--gutter) 0.75rem; }
+  .choosers .field > label { margin: 0; font-size: 0.9375rem; line-height: 1.5; }
+  .choosers :is(input, select) { height: 2.75rem; padding: 0 0.5rem; }
+  .register:has(.choosers) + .create { padding-top: 0.5rem; }
+  .register:has(.choosers) + .create form > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .scores caption { padding: 0 0 0.375rem; font-size: 0.9375rem; line-height: 1.5; }
+  .scores tbody tr:has(.score select) { display: block; }
+  .scores .score:has(select) { max-width: none; margin-top: 0.125rem; padding: 0; }
+  .scores tbody th :is(strong, small) { display: inline; margin-right: 0.5rem; }
+  .desk.wide .actions { padding-block: 0.5rem; }
+  .desk.wide .actions .main { min-height: 2.75rem; }
+}
+.grades li:has(> .grade:empty) { display: block; }
+.desk.stacked .sheet { min-height: var(--row); } /* an empty list does not push the form away */

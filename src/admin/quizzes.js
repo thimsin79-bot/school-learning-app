@@ -159,8 +159,7 @@ function questionForm(panel) {
 function quizForm(panel) {
   const quiz = byId(data.quizzes, mode.id);
   if (!data.lessons.length || (!quiz && !data.questions.length)) {
-    panel.append(el('h2', {}, t('add_quiz')), el('p', { class: 'note' }, t(data.lessons.length ? 'question_first' : 'lesson_first')),
-      data.lessons.length ? button('add_question', () => openNow({ type: 'question', kind: 'choice' }), 'main') : '');
+    panel.append(el('h2', {}, t('add_quiz')), el('p', { class: 'note' }, t(data.lessons.length ? 'question_first' : 'lesson_first')));
     return;
   }
   const points = new Map(quiz?.questions.map((q) => [q.id, q.points]));

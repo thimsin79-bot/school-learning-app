@@ -36,7 +36,7 @@ function drawMenu() {
       app.notice = null;
       app.refresh();
     } },
-    all.map((y) => [y.id, `${t('year')} ${y.name}`]), app.yearId)] : []));
+    all.map((y) => [y.id, y.name]), app.yearId)] : []));
 }
 
 function draw() {
@@ -53,8 +53,9 @@ function draw() {
   left.replaceChildren();
   panel.replaceChildren();
   panel.hidden = false;
-  // A wide page puts its form under the list, over the full width.
+  // A wide page puts its form under the list, over the full width ('form': the form in columns).
   document.querySelector('.desk').classList.toggle('wide', Boolean(page.wide));
+  document.querySelector('.desk').classList.toggle('stacked', page.wide === 'form');
   const message = (text, action) => {
     panel.hidden = true;
     left.append(el('div', { class: 'sheet' }, el('p', { class: 'empty', role: 'status' }, text), action));
@@ -63,6 +64,13 @@ function draw() {
   else if (state !== 'ready') message(t(state), button('retry', () => app.refresh()));
   else if (page.needsYear && !app.yearId) message(t('year_first'), button('add_year', () => { window.location.hash = 'years'; }));
   else page.render(left, panel);
+  // The row with the menu button names the page already.
+  const heading = left.querySelector('.register-head h2');
+  if (heading?.textContent === $('menu-btn').textContent) heading.classList.add('same');
+  if (page.wide === 'form' && !panel.hidden) panel.prepend(button('back_to_list', () => {
+    window.scrollTo(0, 0);
+    (left.querySelector('.pick[aria-pressed=true]') ?? left.querySelector('button'))?.focus({ preventScroll: true });
+  }, 'plain to-list'));
   afterDraw();
   const actions = panel.querySelector('.actions');
   if (actions) panel.append(actions); // last, so it can stay at the bottom edge

@@ -4,6 +4,7 @@ import { createAccount, resetPassword } from '../auth.js';
 import { api } from '../api.js';
 import { app, button, byId, form, loginName, pick, readStages, register, save, select, stageFields, stageNames, t } from './ui.js';
 
+export const wide = 'form';
 const MIN_PASSWORD = 10;
 const USERNAME = /^[a-z0-9]+([._-][a-z0-9]+)*$/;
 const ROLES = ['student', 'parent', 'teacher', 'admin'];

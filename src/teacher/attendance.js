@@ -1,6 +1,6 @@
 // Attendance: one class and one day. For the homeroom teacher and the admin.
 import { api, apiGet } from '../api.js';
-import { app, byId, canLeave, day, el, form, nameOf, num, save, select, t } from '../admin/ui.js';
+import { app, button, byId, canLeave, day, el, form, nameOf, num, save, select, t } from '../admin/ui.js';
 import { changedBy, otherYear } from './scores.js';
 
 export const wide = true;
@@ -75,7 +75,8 @@ export function render(left, panel) {
     el('tbody', {}, rows.map((r) => el('tr', {},
       el('th', { scope: 'row' }, el('strong', {}, nameOf(r)), el('small', {}, r.student_code)),
       el('td', { class: 'mark', 'data-field': statusOf(r.id) },
-        select({ name: statusOf(r.id), 'aria-label': `${t('status')}: ${nameOf(r)}` }, STATUSES.map((s) => [s, t(`att_${s}`)]), r.status ?? 'present'),
+        select({ name: statusOf(r.id), 'aria-label': `${t('status')}: ${nameOf(r)}` },
+          [...(r.status ? [] : [['', t('not_marked')]]), ...STATUSES.map((s) => [s, t(`att_${s}`)])], r.status),
         el('input', { type: 'text', name: noteOf(r.id), maxlength: 200, autocomplete: 'off', placeholder: t('note'), 'aria-label': `${t('note')}: ${nameOf(r)}`, value: r.note ?? '' })),
       el('td', { class: 'changed month' }, month(r)),
       el('td', { class: 'changed' }, changedBy(r))))));
@@ -83,16 +84,24 @@ export function render(left, panel) {
   panel.append(form({
     key: `attendance:${path()}`,
     title: `${klass.name}, ${day(choice.date)}`,
-    body: table,
-    fields: rows.flatMap((r) => [{ name: statusOf(r.id) }, { name: noteOf(r.id) }]),
+    body: [taken < rows.length && button('mark_rest_present', (e) => {
+      for (const r of rows) {
+        const box = e.target.form.elements[statusOf(r.id)];
+        if (box.value) continue;
+        box.value = 'present';
+        box.dispatchEvent(new Event('change', { bubbles: true })); // takes an error away
+      }
+    }, 'plain mark-rest'), table].filter(Boolean),
+    // A note needs a status; a student without both is left for later.
+    fields: rows.flatMap((r) => [{ name: statusOf(r.id), checkEmpty: true, check: (v, all) => (!v && all[noteOf(r.id)] ? 'err_choose' : null) }, { name: noteOf(r.id) }]),
     rowField: statusOf,
     // Someone else was faster: show their name, and keep what was chosen here.
     onRefused: (code) => { if (code === 'attendance_conflict') app.refresh(); },
     onSubmit: (values) => save(async () => {
-      // The first time every student is saved, also those who are present.
       const changed = rows
         .map((r) => ({ student_id: r.id, status: values[statusOf(r.id)], note: values[noteOf(r.id)] || null, seen: r.changed_at }))
-        .filter((r, i) => r.status !== rows[i].status || r.note !== rows[i].note);
+        .filter((r, i) => r.status && (r.status !== rows[i].status || r.note !== rows[i].note));
+      if (!changed.length && !taken) throw Object.assign(new Error('nothing marked'), { code: 'nothing_marked' });
       if (changed.length) await api('PUT', path(), { rows: changed });
     }),
   }));

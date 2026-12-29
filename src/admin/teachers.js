@@ -5,6 +5,7 @@ import { profileForm, workList } from '../teacher/profile-form.js';
 import { newTeacher } from './accounts.js';
 import { app, button, byId, canLeave, el, form, nameOf, num, pick, register, save, select, t } from './ui.js';
 
+export const wide = 'form';
 let teachers = [];
 let selected = null;
 let teacher = null; // the chosen one, with photo and classes

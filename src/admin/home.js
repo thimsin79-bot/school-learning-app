@@ -35,6 +35,7 @@ function levelRow({ value, label, level }) {
   return {
     id: value,
     name: label,
+    hint: (!own.length && 'hint_add_class') || (!thisYear && 'current_year_only') || 'hint_no_subjects',
     note: own.length ? `${t('classes')} ${num(own.length)}, ${people(count)}` : t('level_no_class'),
     links: [
       { page: 'students', open: own.length > 0 && (() => students.showLevel(value)) },

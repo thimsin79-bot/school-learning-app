@@ -519,7 +519,7 @@ try {
   };
   const today = await home.$eval('#att-date', (e) => e.value);
   check('attendance: opens on today in Cambodia', today === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Phnom_Penh' }), today);
-  check('attendance: a new day says it is not taken', (await marks()).length === 10 && (await marks()).every((v) => v === 'present') && (await caption()).includes('មិនទាន់កត់'), await caption());
+  check('attendance: a new day says it is not taken', (await marks()).length === 10 && (await marks()).every((v) => v === '') && (await caption()).includes('មិនទាន់កត់'), await caption());
   await layout(home, 'attendance new');
   await setMark(0, 'permission', 'ឈឺ'); await setMark(1, 'absent'); await setMark(2, 'late');
   home.agree = false;
@@ -529,6 +529,7 @@ try {
   check('attendance: changing the day with unsaved marks asks; "no" keeps them', home.asked.length === 1 && (await marks()).slice(0, 3).join() === 'permission,absent,late'
     && await home.$eval('#att-date', (e) => e.value) === today, home.asked);
   home.agree = true;
+  await home.click('.mark-rest'); // the seven others
   check('attendance: saved', !(await saved(home)).error);
   await home.waitForFunction(() => document.querySelector('.attendance .month').textContent);
   const taken = (await db.query(`select a.status, count(*)::int n from attendance a join classes c on c.id = a.class_id
@@ -538,7 +539,7 @@ try {
   check('attendance: who and when', (await home.$eval('.attendance tbody tr td:last-child', (e) => e.textContent)).startsWith('PGS home, '));
   await layout(home, 'attendance');
   await openDay('2026-12-01');
-  check('attendance: another day is new, the month counts stay', (await marks()).every((v) => v === 'present') && (await home.$eval('.attendance .month', (e) => e.textContent)) !== '');
+  check('attendance: another day is new, the month counts stay', (await marks()).every((v) => v === '') && (await home.$eval('.attendance .month', (e) => e.textContent)) !== '');
   await setDay('2027-08-01');
   check('attendance: a day that has not come is refused', (await home.$eval('#att-date + .field-error', (e) => e.textContent)).includes('ថ្ងៃត្រូវនៅ'));
   await openDay(today);
