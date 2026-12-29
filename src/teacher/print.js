@@ -27,6 +27,11 @@ const levelOf = (report) => `${own(report, 'stage')}, ${own(report, 'level')}${r
 async function fetchReport(klass, period) {
   const path = [period.term_id, period.month].filter(Boolean).map((x) => `/${x}`).join('');
   const report = await apiGet(`/classes/${klass.id}/report${path}`);
+  // Kindergarten has no number scores yet: its sheets list the subjects of the level, empty.
+  if (!report.subjects.length) {
+    report.subjects = (await apiGet('/places')).filter((p) => p.level_id === klass.level_id && p.track_id === klass.track_id)
+      .map((p) => ({ id: p.subject_id, name_km: p.subject_km, name_en: p.subject_en, max_score: 10, hours: 0, hours_of: p.subject_id }));
+  }
   const scores = new Map(report.scores.map((s) => [`${s.student_id}|${s.subject_id}`, s]));
   const scoreOf = (student, subject) => scores.get(`${student.id}|${subject.id}`);
   const onTen = (student, subject) => {
@@ -35,6 +40,8 @@ async function fetchReport(klass, period) {
   };
   return {
     ...report,
+    scoreOf,
+    onTen,
     cell(student, subject, tag = 'td') {
       const s = scoreOf(student, subject);
       if (!s) return el(tag, {}, '');
@@ -122,6 +129,132 @@ export async function print(kind, list, only) {
   const pages = kind === 'list' ? [listPage(list, report)] : only.map((s) => cardPage(list, report, s));
   const who = kind === 'cards' && only.length === 1 ? ` ${only[0].student_code}` : '';
   await toPaper(pages, `${t(kind === 'list' ? 'score_list' : 'report_card')} ${report.class_name} ${list.period.label}${who}`);
+}
+
+// --- Follow-up book -------------------------------------------------------------
+// In the layout of the school: two months on a landscape sheet, each score written
+// under its word. Months without scores stay empty, to fill in by hand.
+
+const WORDS = [['good', 8, 10], ['fairly_good', 6.5, 7.99], ['medium', 5, 6.49], ['weak', 0, 4.99]]; // the bands on the school's sheet
+// A value on a dotted line, or the empty line to write on.
+const fill = (value) => el('b', { class: 'fill' }, value || '\u00a0');
+const dateLine = () => el('p', { class: 'line date' }, t('date_day'), fill(), t('date_month'), fill(), t('date_year'), fill());
+const colon = () => (app.lang === 'km' ? '៖' : ':');
+const wordOf = (points) => WORDS.find(([, from]) => points >= from)[0]; // points rounded to 2 decimals
+
+// The test months of each semester, or all its months while none are chosen.
+function bookMonths(klass, period) {
+  return klass.terms.filter((x) => !period.term_id || x.id === period.term_id).flatMap((x) => {
+    let months = x.test_months;
+    if (!months.length) {
+      const [from, to] = [x.start_date, x.end_date].map((d) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7)) - 1);
+      months = Array.from({ length: to - from + 1 }, (_, i) => ((from + i) % 12) + 1);
+    }
+    return months.filter((m) => !period.month || m === period.month).map((month) => ({ term_id: x.id, month }));
+  });
+}
+
+function bookMonth({ month, term_id: term, report }, data, s) {
+  const line = data.lines.find((l) => l.kind === 'month' && l.term_id === term && l.month === month && l.student_id === s.id);
+  const locked = data.periods.some((p) => p.kind === 'month' && p.term_id === term && p.month === month);
+  const days = report.attendance.find((a) => a.student_id === s.id);
+  const scoreCells = (x) => {
+    const score = report.scoreOf(s, x);
+    if (!score) return WORDS.map(() => el('td'));
+    if (score.status !== 'scored') return [el('td', { colspan: 4 }, t(`score_${score.status}`))];
+    const word = wordOf(Number(report.onTen(s, x).toFixed(2)));
+    return WORDS.map(([key]) => el('td', { class: key === word && key === 'weak' ? 'low' : null }, key === word ? num(score.score.toFixed(2)) : ''));
+  };
+  return el('div', { class: 'month' },
+    el('h1', {}, `${t('month_study_results')} ${t(`month_${month}`)}`, !locked && report.subjects.some((x) => report.scoreOf(s, x)) && el('small', {}, ` (${t('draft_paper')})`)),
+    el('table', { style: `--rows: ${report.subjects.length}` },
+      el('thead', {}, el('tr', {}, el('th', { rowspan: 2, class: 'subject' }, t('subject')), el('th', { colspan: 4 }, t('grade_word')), el('th', { rowspan: 2, class: 'help' }, t('to_strengthen'))),
+        el('tr', {}, WORDS.map(([key, from, to]) => el('th', {}, t(`word_${key}`), el('small', {}, `${t('points_from')} ${num(from)}-${num(to)}`))))),
+      el('tbody', {}, report.subjects.map((x) => el('tr', {}, el('th', {}, subjectName(x)), scoreCells(x), el('td'))))),
+    el('p', { class: 'line' }, `${t('average')}${colon()}`, fill(line?.average && num(line.average)), `${t('class_rank')}${colon()}`, fill(line?.rank && num(line.rank)),
+      `${t('grade_word')}${colon()}`, fill(line?.average && t(`word_${wordOf(Number(line.average))}`))),
+    el('p', { class: 'line' }, `${t('absences')} ${t('with_permission')}`, fill(days && num(days.permission)), `${t('times')} ${t('without_permission')}`, fill(days && num(days.absent)), t('times')),
+    el('p', { class: 'line' }, `${t('discipline')}${colon()}`, fill()),
+    el('div', { class: 'dates' }, dateLine(), dateLine()),
+    el('div', { class: 'seen' }, el('p', {}, t('seen_and_agreed'), el('strong', {}, t('school_principal'))), el('p', {}, t('parents_opinion')), el('p', {}, el('strong', {}, t('class_teacher')))));
+}
+
+export async function printBook(klass, period, data, only) {
+  const months = await Promise.all(bookMonths(klass, period).map(async (m) => ({ ...m, report: await fetchReport(klass, m) })));
+  const pages = only.flatMap((s) => Array.from({ length: Math.ceil(months.length / 2) }, (_, i) => {
+    const { report } = months[i * 2];
+    return el('section', { class: 'paper list book' },
+      el('p', { class: 'owner' }, `${t('full_name')}${colon()} `, el('b', {}, nameOf(s)), `  ${t('student_code')}${colon()} ${s.student_code}  ${t('class')}${colon()} ${report.class_name}  ${t('year')} ${num(report.year_name)}`),
+      el('div', { class: 'two' }, months.slice(i * 2, i * 2 + 2).map((m) => bookMonth(m, data, s))));
+  }));
+  await toPaper(pages, `${t('follow_up_book')} ${klass.name}${only.length === 1 ? ` ${only[0].student_code}` : ''}`);
+}
+
+// --- Student record book ----------------------------------------------------------
+// One landscape sheet for each student and year, in the layout of the school. The
+// decisions (going up, praise, opinions) are written by hand.
+
+// 1, 2, 2, 4 among the students of the class, only when everybody has a score or is exempt.
+function subjectRank(report, active, s, subject) {
+  const all = active.map((id) => ({ id, score: report.scoreOf({ id }, subject) }));
+  const mine = report.scoreOf(s, subject);
+  if (!mine || mine.status === 'exempt' || all.some((x) => !x.score)) return '';
+  const points = (id) => report.onTen({ id }, subject);
+  return num(1 + all.filter((x) => x.score.status !== 'exempt' && points(x.id) > points(s.id)).length);
+}
+
+function recordPage(klass, data, reports, count, s) {
+  const { terms } = klass;
+  const [{ subjects, year_name: year, class_name: name }] = reports;
+  const line = (kind, term = null) => data.lines.find((l) => l.kind === kind && l.term_id === term && l.student_id === s.id);
+  const isDraft = (kind, term = null) => line(kind, term)?.average && !data.periods.some((p) => p.kind === kind && p.term_id === term) && el('small', {}, ` (${t('draft')})`);
+  const pair = (l) => [el('td', {}, l?.average ? num(l.average) : ''), el('td', {}, l?.rank ? num(l.rank) : '')];
+  const active = terms.map((x) => data.lines.filter((l) => l.kind === 'exam' && l.term_id === x.id).map((l) => l.student_id));
+  const days = reports.map((r) => r.attendance.find((a) => a.student_id === s.id));
+  const sum = days.reduce((n, d) => n + (d ? d.permission + d.absent : 0), 0);
+  const yearLine = line('year');
+  const row = (label, cells) => el('tr', {}, el('th', { class: 'name' }, label), cells);
+  const heading = (letter, key) => el('h2', {}, `${t(`part_${letter}`)}- ${t(key)}`);
+  const lines = (n) => Array.from({ length: n }, () => el('p', { class: 'line' }, fill()));
+  const sign = (key) => [dateLine(), el('p', { class: 'signer' }, t(key))];
+  return el('section', { class: 'paper list book record' }, el('div', { class: 'two' },
+    el('div', {},
+      el('p', { class: 'line' }, `${t('full_name')}${colon()}`, fill(nameOf(s)), t('class'), fill(name), t('student_count'), fill(num(count)), app.lang === 'km' && t('person')),
+      el('div', { class: 'frame-box' },
+        heading(1, 'semester_exam_results'),
+        el('table', { style: `--rows: ${subjects.length}` },
+          el('thead', {}, el('tr', {}, el('th', { rowspan: 2, class: 'subject' }, t('subject')), terms.map((x) => el('th', { colspan: 2 }, t(`semester_${x.semester}`), isDraft('semester', x.id)))),
+            el('tr', {}, terms.flatMap(() => [el('th', {}, t('score')), el('th', {}, t('class_rank'))]))),
+          el('tbody', {},
+            subjects.map((x) => row(subjectName(x), reports.flatMap((r, i) => [r.cell(s, x), el('td', {}, subjectRank(r, active[i], s, x))]))),
+            row(t('total_score'), reports.flatMap((r) => [el('td', {}, r.total(s)), el('td')])),
+            row(t('average'), terms.flatMap((x) => pair(line('exam', x.id)))),
+            row(t('average_of_months'), terms.flatMap((x) => pair(line('monthly', x.id)))),
+            row(t('average_of_semester'), terms.flatMap((x) => pair(line('semester', x.id)))))),
+        el('p', { class: 'line year' }, `${t('year_end_result')}${colon()}`, fill(yearLine?.average && [num(yearLine.average), yearLine.rank && `${t('class_rank')} ${num(yearLine.rank)}`].filter(Boolean).join(' - ')), isDraft('year')),
+        heading(2, 'absent_count'),
+        el('table', { class: 'absent' },
+          el('thead', {}, el('tr', {}, terms.map((x) => el('th', { colspan: 2 }, t(`semester_${x.semester}`))), el('th', { rowspan: 2 }, t('total'))),
+            el('tr', {}, terms.flatMap(() => [el('th', {}, t('with_permission')), el('th', {}, t('without_permission'))]))),
+          el('tbody', {}, el('tr', {}, days.flatMap((d) => [el('td', {}, d ? num(d.permission) : ''), el('td', {}, d ? num(d.absent) : '')]), el('td', {}, days.some(Boolean) ? num(sum) : '')))))),
+    el('div', {},
+      el('p', { class: 'line' }, t('school'), fill(), t('year'), fill(num(year))),
+      el('div', { class: 'frame-box' },
+        el('div', { class: 'part' }, heading(3, 'study_evaluation'),
+          el('div', { class: 'three-cols' }, [...terms.map((x) => t(`semester_${x.semester}`)), t('whole_year')].map((label) => el('div', {}, el('p', { class: 'mid' }, label), lines(3))))),
+        el('div', { class: 'part' }, heading(4, 'year_decision'),
+          el('p', { class: 'line' }, t('goes_up_to'), fill()),
+          el('p', { class: 'line' }, `${t('must_retake')}${colon()}`, fill()), lines(1),
+          el('p', { class: 'line' }, t('goes_up_to'), fill(), t('repeats_grade'), fill())),
+        el('div', { class: 'part praise' }, heading(5, 'praise_and_improve'),
+          el('div', { class: 'halves' }, el('p', { class: 'mid' }, t('praise')), el('p', { class: 'mid' }, t('improve'))), sign('class_teacher')),
+        el('div', { class: 'part' }, heading(6, 'principal_opinion'), lines(2), sign('school_principal'))))));
+}
+
+export async function printRecord(klass, data, only) {
+  const reports = await Promise.all(klass.terms.map((x) => fetchReport(klass, { term_id: x.id })));
+  const count = new Set(data.lines.filter((l) => l.kind === 'exam').map((l) => l.student_id)).size || data.students.length;
+  await toPaper(only.map((s) => recordPage(klass, data, reports, count, s)), `${t('record_book')} ${klass.name}${only.length === 1 ? ` ${only[0].student_code}` : ''}`);
 }
 
 // The load of each level in one year, every level on a sheet of its own. Subjects are

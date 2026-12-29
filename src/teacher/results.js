@@ -2,7 +2,7 @@
 // The database calculates; this page shows the answer. Admins lock and publish here.
 import { api, apiGet } from '../api.js';
 import { app, byId, el, errorKey, nameOf, num, save, select, t } from '../admin/ui.js';
-import { print } from './print.js';
+import { print, printBook, printRecord } from './print.js';
 import { otherYear } from './scores.js';
 
 export const wide = true;
@@ -28,7 +28,7 @@ export function showClass(id) { choice = { klass: id }; }
 export async function load() {
   loads += 1;
   const mine = loads;
-  const found = (await apiGet('/scores/classes')).filter((c) => c.has_results && c.subjects.length);
+  const found = (await apiGet('/scores/classes')).filter((c) => c.has_results);
   if (mine !== loads) return;
   classes = found;
   const klass = byId(classes, choice.klass) ?? classes[0];
@@ -37,8 +37,11 @@ export async function load() {
   const now = klass.terms.find((x) => x.start_date <= today && today <= x.end_date) ?? klass.terms[0];
   const known = periodsOf(klass).some((p) => p.key === choice.period);
   choice = { klass: klass.id, period: known ? choice.period : keyOf(now ? 'semester' : 'year', now?.id) };
-  const answer = await apiGet(`/classes/${klass.id}/results`);
-  if (mine === loads) data = answer;
+  // A class without number scores (kindergarten) has no results, only sheets to fill in by hand.
+  const [answer, all] = await Promise.all([apiGet(`/classes/${klass.id}/results`), klass.subjects.length ? null : apiGet('/students')]);
+  if (mine !== loads) return;
+  data = answer;
+  if (all) data.students = all.filter((s) => s.class_id === klass.id);
 }
 
 const STEPS = { // the buttons of the admin for each status
@@ -102,13 +105,16 @@ function columns(klass, period) {
 }
 
 // For the admin and the homeroom teacher: PDF through the print window of the browser.
-function printBar(list) {
+function printBar(list, kinds = ['cards', 'list', 'book', 'record']) {
   const chosen = select({ id: 'print-student' }, [['', t('all_students')], ...list.students.map((s) => [s.id, `${s.student_code} ${nameOf(s)}`])]);
   const make = (label, kind) => el('button', { type: 'button', class: 'plain', id: `print-${kind}`, onclick: async (event) => {
     const node = event.currentTarget;
     node.disabled = true;
     try {
-      await print(kind, list, list.students.filter((s) => !chosen.value || s.id === chosen.value));
+      const only = list.students.filter((s) => !chosen.value || s.id === chosen.value);
+      if (kind === 'book') await printBook(list.klass, list.period, data, only);
+      else if (kind === 'record') await printRecord(list.klass, data, only);
+      else await print(kind, list, only);
       node.disabled = false;
     } catch (err) {
       app.notice = { key: errorKey(err), error: true };
@@ -117,7 +123,8 @@ function printBar(list) {
   } }, t(label));
   return el('div', { class: 'print-bar' },
     el('div', { class: 'field' }, el('label', { for: 'print-student' }, t('student')), chosen),
-    make('print_cards', 'cards'), make('print_list', 'list'));
+    kinds.map((kind) => make(`print_${kind}`, kind)),
+    el('p', { class: 'hint' }, t('print_book_hint')));
 }
 
 export function render(left, panel) {
@@ -139,6 +146,16 @@ export function render(left, panel) {
     return;
   }
   const period = periods.find((p) => p.key === choice.period);
+  if (!klass.subjects.length) {
+    if (!data.sees_drafts || !data.students.length) {
+      left.append(el('p', { class: 'note' }, t('no_class_students')));
+      return;
+    }
+    panel.hidden = false;
+    panel.append(el('h2', {}, klass.name), el('p', { class: 'note' }, t('no_number_scores')),
+      printBar({ klass, period, students: data.students }, ['book', 'record']));
+    return;
+  }
   const status = data.periods.find((p) => keyOf(p.kind, p.term_id, p.month) === period.key)?.status ?? 'draft';
   const shown = data.students.filter((s) => data.lines.some((l) => l.student_id === s.id && keyOf(l.kind, l.term_id, l.month) === period.key));
   if (!shown.length) {

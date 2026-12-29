@@ -37,7 +37,7 @@ function classRow(c) {
       { page: 'quizzes', open: places.has(level) && (() => quizzes.showLevel(level)) },
       { page: 'attendance', open: byId(daily, c.id) && (() => attendance.showClass(c.id)) },
       { page: 'scores', open: c.subjects.length > 0 && (() => scores.showClass(c.id)) },
-      { page: 'results', open: c.has_results && c.subjects.length > 0 && (() => results.showClass(c.id)) },
+      { page: 'results', open: c.has_results && (() => results.showClass(c.id)) },
     ].filter((l) => l.open),
   };
 }

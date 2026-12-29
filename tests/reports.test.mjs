@@ -132,3 +132,25 @@ test('report: only the admin and the homeroom teacher', async () => {
   }
   await assert.rejects(report(HOME_T, '', C2), (err) => err.code === 'forbidden');
 });
+
+test('kindergarten: no number scores, but its homeroom teacher can print empty books', async () => {
+  const klass = row(7);
+  await db.exec(`
+    insert into level_subjects (academic_year_id, level_id, track_id, subject_id, hours_per_week)
+      select '${YEAR}', ls.level_id, ls.track_id, ls.subject_id, ls.hours_per_week from level_subjects ls join levels l on l.id = ls.level_id
+      where ls.academic_year_id is null and l.code = 'K1';
+    insert into classes (id, academic_year_id, level_id, track_id, name, homeroom_teacher_id)
+      select '${klass}', '${YEAR}', l.id, t.id, 'K1A', '${HOME_T}' from levels l, tracks t where l.code = 'K1' and t.code = 'COMMON';
+    insert into students (id, student_code, full_name_km) values ('${row(24)}', 'K', 'ឃ');
+    insert into enrollments (student_id, class_id, academic_year_id) values ('${row(24)}', '${klass}', '${YEAR}');`);
+  for (const who of [HOME_T, ADMIN]) {
+    const found = (await call(who, 'GET', '/scores/classes')).find((c) => c.id === klass);
+    assert.deepEqual([found.has_results, found.subjects, found.terms.length], [true, [], 2]);
+    assert.equal((await call(who, 'GET', `/classes/${klass}/results`)).sees_drafts, true);
+    const sheet = await report(who, `/${T1}/10`, klass);
+    assert.deepEqual([sheet.class_name, sheet.subjects], ['K1A', []]);
+    assert.equal((await call(who, 'GET', '/places')).filter((p) => p.level_id === found.level_id).length, 5);
+    assert.deepEqual((await call(who, 'GET', '/students')).filter((s) => s.class_id === klass).map((s) => s.student_code), ['K']);
+  }
+  await assert.rejects(report(MATH_T, `/${T1}/10`, klass), (err) => err.code === 'forbidden');
+});

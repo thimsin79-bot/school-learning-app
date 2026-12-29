@@ -14,20 +14,20 @@ import { app, byId, levelTracks, nameOf, num, people, t } from './ui.js';
 export const needsYear = true;
 export const wide = true;
 let classes = [];
-let scored = []; // classes of the current year that have subjects with number scores
+let current = []; // classes of the current year; those with subjects have number scores
 
 // Pages where the classes, their students or their subjects may change.
 export const changedBy = ['home', 'students', 'classes', 'subjects', 'years'];
 export async function loadMenu() {
   const [all, found] = app.yearId
     ? await Promise.all([apiGet(`/years/${app.yearId}/classes`), apiGet('/scores/classes')]) : [[], []];
-  return () => { classes = all; scored = found.filter((c) => c.subjects.length); };
+  return () => { classes = all; current = found; };
 }
 
 function levelRow({ value, label, level }) {
   const own = classes.filter((c) => `${c.level_id}|${c.track_id}` === value);
   const first = (list) => own.find((c) => byId(list, c.id))?.id;
-  const current = byId(app.setup.years, app.yearId).is_current;
+  const thisYear = byId(app.setup.years, app.yearId).is_current;
   const count = own.reduce((sum, c) => sum + Number(c.students), 0);
   const withClass = (page, id) => id && (() => page.showClass(id));
   return {
@@ -40,11 +40,10 @@ function levelRow({ value, label, level }) {
       { page: 'subjects', open: () => subjects.showLevel(value) },
       { page: 'lessons', open: () => lessons.showLevel(value) },
       { page: 'quizzes', open: () => quizzes.showLevel(value) },
-      { page: 'attendance', open: withClass(attendance, current && own[0]?.id) },
+      { page: 'attendance', open: withClass(attendance, thisYear && own[0]?.id) },
       // Kindergarten has no number scores yet.
-      ...(level.code.startsWith('K') ? [] : [
-        { page: 'scores', open: withClass(scores, first(scored)) },
-        { page: 'results', open: withClass(results, first(scored.filter((c) => c.has_results))) }]),
+      ...(level.code.startsWith('K') ? [] : [{ page: 'scores', open: withClass(scores, first(current.filter((c) => c.subjects.length))) }]),
+      { page: 'results', open: withClass(results, first(current.filter((c) => c.has_results))) },
     ],
   };
 }

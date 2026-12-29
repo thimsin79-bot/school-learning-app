@@ -59,6 +59,47 @@
   #print .card .three { grid-template-columns: repeat(3, 1fr); gap: 0.5mm 6mm; }
   #print .card td[rowspan] { vertical-align: middle; }
 
+  /* Follow-up book: two months beside each other, in the blue of the school's own sheet */
+  #print .book { font-size: 9pt; line-height: 1.5; color: #1414b8; }
+  #print .book .owner { font-size: 8.5pt; white-space: pre-wrap; }
+  #print .book .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12mm; }
+  #print .book .month { min-width: 0; }
+  #print .book h1 { font-size: 11pt; font-weight: 400; line-height: 1.9; color: inherit; }
+  #print .book h1 small { font: 600 8pt 'Noto Sans Khmer', sans-serif; color: #b3261e; }
+  #print .book table { table-layout: fixed; margin-top: 0; }
+  #print .book :is(th, td) { padding: 0 1mm; border-color: #1414b8; font-weight: 400; line-height: 1.4; }
+  #print .book thead th { padding-block: 0.8mm; background: none; }
+  #print .book th small { display: block; font-size: 6.5pt; }
+  #print .book .subject { width: 25%; }
+  #print .book .help { width: 21%; }
+  #print .book tbody tr { height: min(6.6mm, calc(106mm / var(--rows))); }
+  #print .book .low { color: #b3261e; }
+  #print .book .line { display: flex; align-items: baseline; gap: 1mm; margin-top: 1mm; white-space: nowrap; }
+  #print .book .fill { flex: 1; min-width: 6mm; min-height: 1.5em; border-bottom: 1px dotted currentColor; text-align: center; }
+  #print .book .dates { display: flex; justify-content: space-between; }
+  #print .book .date { width: 50mm; }
+  #print .book .seen { display: grid; grid-template-columns: 1fr 1.5fr 1fr; margin-top: 1.5mm; text-align: center; }
+  #print .book .seen strong { display: block; font-family: 'Moul', 'Noto Sans Khmer', sans-serif; font-weight: 400; }
+
+  /* Student record book: one sheet, scores on the left and decisions on the right */
+  #print .record .frame-box { display: flex; flex-direction: column; height: 178mm; margin-top: 1.5mm; border: 1.6px solid #1414b8; }
+  #print .record h2 { margin: 0; padding: 0.4mm; font-size: 9pt; font-weight: 600; line-height: 1.5; text-align: center; color: inherit; }
+  #print .record table { border-style: hidden; }
+  #print .record .frame-box > table { border-top: 1px solid #1414b8; }
+  #print .record tbody tr { height: min(9mm, calc(118mm / (var(--rows) + 4))); }
+  #print .record .subject { width: 38%; }
+  #print .record .name { text-align: left; }
+  #print .record .year { margin: 0; padding: 0.6mm 1mm; border-block: 1px solid #1414b8; }
+  #print .record .absent { flex: 1; }
+  #print .record .part { padding: 0 1.5mm 1mm; border-bottom: 1px solid #1414b8; }
+  #print .record .part:last-child { border-bottom: 0; }
+  #print .record .praise { flex: 1; display: flex; flex-direction: column; }
+  #print .record .halves { flex: 1; display: grid; grid-template-columns: 1fr 1fr; }
+  #print .record .three-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; }
+  #print .record .mid { text-align: center; }
+  #print .record .date { width: 56mm; margin: 2mm auto 0; }
+  #print .record .signer { margin: 1mm 0 14mm; text-align: center; font-family: 'Moul', 'Noto Sans Khmer', sans-serif; }
+
   /* The load of each level, one sheet for each */
   #print .loads { font-size: 12pt; line-height: 1.6; }
   #print .loads .level { margin-top: 2mm; font-size: 14pt; color: #17408b; }
