@@ -2,6 +2,7 @@
 // A parent opens lessons for a child, as planned for K1 to Grade 2.
 import { requireRole, signOut } from '../auth.js';
 import { api, apiGet } from '../api.js';
+import '../brand.js';
 import { applyLang, currentLang } from '../i18n.js';
 import { homeworkList, homeworkView, leaveHomework, waiting } from './homework.js';
 import { leaveQuiz, quizView } from './quiz.js';

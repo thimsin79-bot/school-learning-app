@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
-import { findRoute } from '../functions/routes.js';
+import { findPublic, findRoute } from '../functions/routes.js';
 import { toApiError } from '../functions/errors.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -179,4 +179,13 @@ test('a new year starts with the rules of the latest year, then keeps its own', 
   assert.equal((await call(ADMIN, 'GET', `/years/${YEAR}/rules`)).pass_mark, 6);
   await call(ADMIN, 'DELETE', `/years/${NEXT}`);
   assert.equal((await db.query('select count(*)::int as n from grading_rules')).rows[0].n, 1);
+});
+
+test('only the name and logo are open without an account', async () => {
+  await db.exec(`update school_settings set name_km = 'សាលា', phone = '012', logo = 'data:image/png;base64,AAAA'`);
+  const open = findPublic('GET', '/brand');
+  assert.deepEqual({ ...await as('', () => open(db)) }, { name_km: 'សាលា', name_en: null, logo: 'data:image/png;base64,AAAA' });
+  for (const [method, path] of [['PUT', '/brand'], ['GET', '/settings/school'], ['GET', '/students'], ['GET', '/constructor']]) assert.equal(findPublic(method, path), null);
+  assert.equal((await sql('', 'select * from school_settings')).length, 0);
+  assert.equal((await sql('', 'select * from students')).length, 0);
 });

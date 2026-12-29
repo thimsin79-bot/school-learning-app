@@ -157,3 +157,8 @@ body {
   .chart { display: none; }
   body { grid-template-rows: 1fr; }
 }
+
+/* The school logo from the settings. Hidden while the school has none. */
+.school-logo { display: block; max-width: 12rem; height: 6rem; margin: 0 auto 0.75rem; object-fit: contain; }
+.school-logo[hidden] { display: none; }
+.login:has(.school-logo:not([hidden])) h1 { text-align: center; }

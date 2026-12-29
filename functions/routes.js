@@ -10,7 +10,7 @@ import { QUIZ_ROUTES } from './quizzes.js';
 import { REPORT_ROUTES } from './reports.js';
 import { RESULT_ROUTES } from './results.js';
 import { SCORE_ROUTES } from './scores.js';
-import { SETTINGS_ROUTES } from './settings.js';
+import { brand, SETTINGS_ROUTES } from './settings.js';
 import { DETAILS_JSON, saveDetails } from './student-details.js';
 import { importStudents } from './student-import.js';
 import { TEACHER_ROUTES } from './teachers.js';
@@ -406,6 +406,10 @@ const ROUTES = [
   ...ATTENDANCE_ROUTES,
   ...REPORT_ROUTES,
 ];
+
+// Answered without an account. Nothing about a person may ever be listed here.
+const PUBLIC_ROUTES = { '/brand': brand };
+export const findPublic = (method, pathname) => (method === 'GET' && Object.hasOwn(PUBLIC_ROUTES, pathname) ? PUBLIC_ROUTES[pathname] : null);
 
 // Returns { handler, params } or null. ":month" matches 1 to 12, ":date" a real day, other names only a uuid.
 export function findRoute(method, pathname) {

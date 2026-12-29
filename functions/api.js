@@ -6,7 +6,7 @@ import { createRemoteJWKSet, jwtVerify } from 'jose';
 import pg from 'pg';
 import { attachDatabasePool } from '@neon/functions';
 import { ApiError, toApiError } from './errors.js';
-import { findRoute } from './routes.js';
+import { findPublic, findRoute } from './routes.js';
 
 const MAX_BODY = 1_000_000; // characters
 
@@ -85,7 +85,17 @@ const handler = {
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: corsHeaders(request) });
     }
-    const route = findRoute(request.method, new URL(request.url).pathname);
+    const { pathname } = new URL(request.url);
+    const open = findPublic(request.method, pathname);
+    if (open) {
+      try {
+        return json(request, 200, await withUser('', open)); // '' is nobody: every rule that needs an account says no
+      } catch (err) {
+        console.error('request failed', err.code ?? err.message);
+        return json(request, 500, { error: 'server_error' });
+      }
+    }
+    const route = findRoute(request.method, pathname);
     if (!route) return json(request, 404, { error: 'not_found' });
 
     const userId = await userIdFrom(request);

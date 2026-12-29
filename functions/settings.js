@@ -52,6 +52,9 @@ async function saveRules(db, { params, body }) {
     where academic_year_id = $1 returning id`, [params.id, ...marks, body.absent_counts]);
 }
 
+// The only data that is open without an account: name and logo for the login page.
+export const brand = (db) => one(db, 'select * from public.school_brand()');
+
 export const SETTINGS_ROUTES = [
   ['GET', '/settings/school', school],
   ['PUT', '/settings/school', saveSchool],

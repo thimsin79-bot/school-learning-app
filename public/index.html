@@ -51,6 +51,7 @@
 
     <!-- method="post" keeps the password out of the URL if the script fails to load. -->
     <form class="login" id="login-form" method="post">
+      <img class="school-logo" alt="" hidden>
       <h1 data-i18n="app_name">កម្មវិធីរៀន និងគ្រប់គ្រងពិន្ទុ</h1>
 
       <label for="username" data-i18n="user_label">អ្នកប្រើ</label>
@@ -66,6 +67,7 @@
   </main>
 
   <script type="module">
+    import '../src/brand.js';
     import { currentUser, homeForRole, redirectIfSignedIn, signIn } from '../src/auth.js';
     import { applyLang, currentLang } from '../src/i18n.js';
 

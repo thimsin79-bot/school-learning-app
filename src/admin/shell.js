@@ -1,6 +1,7 @@
 // The frame of the admin and teacher areas: checks the role, then shows the page
 // named in the address (#students ...).
 import { requireRole, signOut } from '../auth.js';
+import '../brand.js';
 import { applyLang, currentLang } from '../i18n.js';
 import { drawSide, onSamePage } from './menu.js';
 import { afterDraw, app, beforeDraw, button, byId, canLeave, el, errorKey, isDirty, select, t } from './ui.js';

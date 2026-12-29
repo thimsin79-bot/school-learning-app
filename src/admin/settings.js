@@ -1,6 +1,7 @@
 // Settings of the school: what is printed on top of the pages, and the grading rules
 // of the chosen year.
 import { api, apiGet } from '../api.js';
+import { showBrand } from '../brand.js';
 import { pictureField } from './picture.js';
 import { app, byId, el, form, num, pick, register, save, t } from './ui.js';
 
@@ -22,7 +23,10 @@ function schoolForm() {
     key: 'settings:school',
     title: t('school_info'),
     fields: [field('name_km', 150), field('name_en', 150), field('address', 300), field('phone', 60), field('principal_name', 100, { hint: t('school_info_hint') })],
-    onSubmit: (v) => save(() => api('PUT', '/settings/school', v)),
+    onSubmit: (v) => save(async () => {
+      await api('PUT', '/settings/school', v);
+      showBrand(v); // the top bar changes at once
+    }),
   });
   node.querySelector('.actions').before(pictureField('logo', school.logo));
   return node;
