@@ -1,5 +1,6 @@
 // Main menu of the admin: every function of the school, by grade level.
 import { apiGet } from '../api.js';
+import * as assignments from '../teacher/assignments.js';
 import * as attendance from '../teacher/attendance.js';
 import * as results from '../teacher/results.js';
 import * as scores from '../teacher/scores.js';
@@ -40,6 +41,7 @@ function levelRow({ value, label, level }) {
       { page: 'subjects', open: () => subjects.showLevel(value) },
       { page: 'lessons', open: () => lessons.showLevel(value) },
       { page: 'quizzes', open: () => quizzes.showLevel(value) },
+      { page: 'assignments', open: withClass(assignments, thisYear && own[0]?.id) },
       { page: 'attendance', open: withClass(attendance, thisYear && own[0]?.id) },
       // Kindergarten has no number scores yet.
       ...(level.code.startsWith('K') ? [] : [{ page: 'scores', open: withClass(scores, first(current.filter((c) => c.subjects.length))) }]),

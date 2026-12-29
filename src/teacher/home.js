@@ -5,6 +5,7 @@ import * as lessons from '../admin/lessons.js';
 import * as quizzes from '../admin/quizzes.js';
 import { drawPage } from '../admin/menu.js';
 import { byId, levelTrackName, nameOf } from '../admin/ui.js';
+import * as assignments from './assignments.js';
 import * as attendance from './attendance.js';
 import * as results from './results.js';
 import * as scores from './scores.js';
@@ -12,15 +13,17 @@ import * as students from './students.js';
 
 export const wide = true;
 let classes = [];
+let given = []; // classes where this teacher gives homework
 let daily = []; // classes where this teacher takes attendance
 let places = new Set(); // "levelId|trackId" where this teacher writes lessons
 
 export const changedBy = ['home'];
 export async function loadMenu() {
-  const [all, open, own] = await Promise.all([apiGet('/scores/classes'), apiGet('/attendance/classes'), apiGet('/places')]);
+  const [all, open, own, work] = await Promise.all([apiGet('/scores/classes'), apiGet('/attendance/classes'), apiGet('/places'), apiGet('/assignments/classes')]);
   return () => {
     classes = all;
     daily = open;
+    given = work;
     places = new Set(own.map((p) => `${p.level_id}|${p.track_id}`));
   };
 }
@@ -35,6 +38,7 @@ function classRow(c) {
       { page: 'students', open: () => students.showClass(c.id) },
       { page: 'lessons', open: places.has(level) && (() => lessons.showLevel(level)) },
       { page: 'quizzes', open: places.has(level) && (() => quizzes.showLevel(level)) },
+      { page: 'assignments', open: byId(given, c.id) && (() => assignments.showClass(c.id)) },
       { page: 'attendance', open: byId(daily, c.id) && (() => attendance.showClass(c.id)) },
       { page: 'scores', open: c.subjects.length > 0 && (() => scores.showClass(c.id)) },
       { page: 'results', open: c.has_results && (() => results.showClass(c.id)) },

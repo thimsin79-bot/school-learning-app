@@ -1,5 +1,6 @@
 // API routes. Each handler gets a database client that already runs as the
 // signed-in user, so Row Level Security applies to every query.
+import { ASSIGNMENT_ROUTES } from './assignments.js';
 import { ATTENDANCE_ROUTES } from './attendance.js';
 import { many, one } from './db.js';
 import { ApiError } from './errors.js';
@@ -416,6 +417,7 @@ const ROUTES = [
   ['DELETE', '/guardians/:id', admin(deleteGuardian)],
   ...LESSON_ROUTES,
   ...QUIZ_ROUTES,
+  ...ASSIGNMENT_ROUTES,
   ...SCORE_ROUTES,
   ...RESULT_ROUTES,
   ...ATTENDANCE_ROUTES,

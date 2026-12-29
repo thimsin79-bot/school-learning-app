@@ -3,6 +3,7 @@
 import { requireRole, signOut } from '../auth.js';
 import { api, apiGet } from '../api.js';
 import { applyLang, currentLang } from '../i18n.js';
+import { homeworkList, homeworkView, leaveHomework, waiting } from './homework.js';
 import { leaveQuiz, quizView } from './quiz.js';
 import { app, byId, day, el, errorKey, nameOf, num, t } from '../admin/ui.js';
 
@@ -14,6 +15,8 @@ let learner = null;
 let lessons = [];
 let lesson = null;
 let results = []; // published results of the learner, newest first
+let tasks = []; // homework, what is not sent first
+let task = null; // the open homework
 let attendance = null; // { counts, days } of the learner this year
 let state = 'loading'; // loading, ready, or an error key
 let turn = 0;
@@ -49,6 +52,8 @@ function draw() {
   else if (quiz) root.replaceChildren(...quizView({ learner, lesson, quiz, redraw: draw, titleOf }));
   else if (view === 'lesson' && lesson) root.replaceChildren(...lessonView());
   else if (view === 'subject' && lessons.some((l) => l.subject_id === id)) root.replaceChildren(...subjectView(id));
+  else if (view === 'homework' && task) root.replaceChildren(...homeworkView({ learner, task, redraw: draw, onSent: (done) => Object.assign(byId(tasks, done.id) ?? {}, { is_sent: true, is_late: done.is_late }) }));
+  else if (view === 'homework') root.replaceChildren(...homeworkList(tasks));
   else if (view === 'results') root.replaceChildren(...resultsView());
   else if (view === 'attendance') root.replaceChildren(...attendanceView());
   else root.replaceChildren(...homeView());
@@ -64,6 +69,7 @@ function homeView() {
     el('p', { class: 'note' }, learner.class_name
       ? `${t('class')} ${learner.class_name}${lessons.length ? `, ${t('lessons_done')} ${num(doneOf(lessons))}/${num(lessons.length)}` : ''}`
       : t('no_class_yet')),
+    tasks.length > 0 && el('a', { class: `${waiting(tasks).length ? 'main' : 'plain'} results-link`, href: '#homework' }, `${t('assignments')}${waiting(tasks).length ? ` (${num(waiting(tasks).length)})` : ''}`),
     results.length > 0 && el('a', { class: 'plain results-link', href: '#results' }, t('results')),
     taken() > 0 && el('a', { class: 'plain results-link', href: '#attendance' }, t('attendance')),
     learner.class_name && !lessons.length && el('p', { class: 'note' }, t('no_lessons')),
@@ -202,27 +208,34 @@ async function load() {
   const mine = turn;
   state = 'loading';
   lesson = null;
+  task = null;
   leaveQuiz();
+  leaveHomework();
   draw();
   try {
     if (!learners.length) learners = await apiGet('/learners');
     learner ??= byId(learners, sessionStorage.getItem('learner')) ?? learners[0] ?? null;
     const { view, id } = place();
     if (learner) {
-      const [list, marks, register, one] = await Promise.all([
+      const found = (err) => { // draft again, or deleted
+        if (err.code === 'not_found') return null;
+        throw err;
+      };
+      const [list, marks, register, homework, one, work] = await Promise.all([
         apiGet(`/learners/${learner.id}/lessons`),
         apiGet(`/learners/${learner.id}/results`),
         apiGet(`/learners/${learner.id}/attendance`),
-        view === 'lesson' || view === 'quiz' ? apiGet(`/learners/${learner.id}/lessons/${id}`).catch((err) => {
-          if (err.code === 'not_found') return null; // draft again, or deleted
-          throw err;
-        }) : null,
+        apiGet(`/learners/${learner.id}/assignments`),
+        view === 'lesson' || view === 'quiz' ? apiGet(`/learners/${learner.id}/lessons/${id}`).catch(found) : null,
+        view === 'homework' && id ? apiGet(`/learners/${learner.id}/assignments/${id}`).catch(found) : null,
       ]);
       if (mine !== turn) return;
       lessons = list;
       results = marks;
       attendance = register;
       lesson = one;
+      tasks = homework;
+      task = work;
     }
     state = 'ready';
   } catch (err) {

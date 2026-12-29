@@ -7,6 +7,7 @@ import * as quizzes from './quizzes.js';
 import { start } from './shell.js';
 import * as students from './students.js';
 import * as subjects from './subjects.js';
+import * as assignments from '../teacher/assignments.js';
 import * as attendance from '../teacher/attendance.js';
 import * as results from '../teacher/results.js';
 import * as scores from '../teacher/scores.js';
@@ -14,7 +15,7 @@ import * as years from './years.js';
 
 await start({
   role: 'admin',
-  pages: { home, students, classes, subjects, lessons, quizzes, scores, attendance, results, years, accounts },
+  pages: { home, students, classes, subjects, lessons, quizzes, assignments, scores, attendance, results, years, accounts },
   menu: home,
   loadSetup: () => apiGet('/setup'),
 });
