@@ -2,8 +2,9 @@ import { start } from '../admin/shell.js';
 import * as attendance from './attendance.js';
 import * as home from './home.js';
 import * as lessons from '../admin/lessons.js';
+import * as quizzes from '../admin/quizzes.js';
 import * as results from './results.js';
 import * as scores from './scores.js';
 import * as students from './students.js';
 
-await start({ role: 'teacher', pages: { home, lessons, scores, attendance, results, students }, menu: home, loadSetup: async () => ({}) });
+await start({ role: 'teacher', pages: { home, lessons, quizzes, scores, attendance, results, students }, menu: home, loadSetup: async () => ({}) });

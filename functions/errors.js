@@ -34,6 +34,9 @@ const DB_ERRORS = {
   // Raised by the attendance rules.
   AT001: [400, 'day_closed'],
   AT002: [400, 'day_closed'],
+  // Raised by the quiz rules.
+  QZ001: [409, 'no_questions'],
+  QZ002: [409, 'already_sent'],
   // Raised by the teacher rules.
   TR001: [400, 'wrong_stage'],
   TR002: [409, 'stage_in_use'],

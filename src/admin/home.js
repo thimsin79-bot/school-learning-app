@@ -5,6 +5,7 @@ import * as results from '../teacher/results.js';
 import * as scores from '../teacher/scores.js';
 import * as classPage from './classes.js';
 import * as lessons from './lessons.js';
+import * as quizzes from './quizzes.js';
 import { drawPage } from './menu.js';
 import * as students from './students.js';
 import * as subjects from './subjects.js';
@@ -38,6 +39,7 @@ function levelRow({ value, label, level }) {
       { page: 'classes', open: () => classPage.showLevel(value) },
       { page: 'subjects', open: () => subjects.showLevel(value) },
       { page: 'lessons', open: () => lessons.showLevel(value) },
+      { page: 'quizzes', open: () => quizzes.showLevel(value) },
       { page: 'attendance', open: withClass(attendance, current && own[0]?.id) },
       // Kindergarten has no number scores yet.
       ...(level.code.startsWith('K') ? [] : [

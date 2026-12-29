@@ -3,6 +3,7 @@
 import { requireRole, signOut } from '../auth.js';
 import { api, apiGet } from '../api.js';
 import { applyLang, currentLang } from '../i18n.js';
+import { leaveQuiz, quizView } from './quiz.js';
 import { app, byId, day, el, errorKey, nameOf, num, t } from '../admin/ui.js';
 
 const role = document.body.dataset.role;
@@ -26,8 +27,8 @@ function groupBy(rows, key) {
 const titleOf = (row) => nameOf({ name_km: row.title_km, name_en: row.title_en });
 const subjectName = (row) => nameOf({ name_km: row.subject_km, name_en: row.subject_en });
 const place = () => {
-  const [view, id] = window.location.hash.slice(1).split('/');
-  return { view, id };
+  const [view, id, quiz] = window.location.hash.slice(1).split('/');
+  return { view, id, quiz };
 };
 const doneOf = (rows) => rows.filter((l) => l.progress === 'completed').length;
 const progress = (rows) => el('span', { class: 'progress' },
@@ -38,12 +39,14 @@ const back = (href, label) => el('a', { class: 'back', href }, label);
 function draw() {
   const root = $('content');
   document.body.classList.toggle('young', YOUNG.includes(learner?.level_code));
-  const { view, id } = place();
+  const { view, id, quiz: quizId } = place();
+  const quiz = view === 'quiz' && byId(lesson?.quizzes ?? [], quizId);
   if (state === 'loading') root.replaceChildren(el('p', { class: 'note', role: 'status' }, t('loading')));
   else if (state !== 'ready') {
     root.replaceChildren(el('p', { class: 'note', role: 'status' }, t(state)),
       el('button', { type: 'button', class: 'plain', onclick: load }, t('retry')));
   } else if (!learners.length) root.replaceChildren(el('p', { class: 'note' }, t(`empty_${role}`)));
+  else if (quiz) root.replaceChildren(...quizView({ learner, lesson, quiz, redraw: draw, titleOf }));
   else if (view === 'lesson' && lesson) root.replaceChildren(...lessonView());
   else if (view === 'subject' && lessons.some((l) => l.subject_id === id)) root.replaceChildren(...subjectView(id));
   else if (view === 'results') root.replaceChildren(...resultsView());
@@ -155,11 +158,16 @@ function lessonView() {
         src: `https://www.youtube-nocookie.com/embed/${lesson.video_url.slice(-11)}`, title: t('video'), loading: 'lazy',
         allow: 'fullscreen; picture-in-picture', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin',
       })),
+    lesson.quizzes?.length > 0 && el('section', { class: 'exercises' }, el('h3', {}, t('quizzes')),
+      el('ul', { class: 'lessons' }, lesson.quizzes.map((z) => el('li', {}, el('a', { href: `#quiz/${lesson.id}/${z.id}` },
+        el('span', { class: 'letter', 'aria-hidden': 'true' }, '?'),
+        el('strong', {}, z.title, z.time_limit && el('small', {}, ` ${num(z.time_limit)} ${t('minutes')}`)),
+        z.is_open ? el('span', { class: 'tag update' }, t('started')) : z.best && el('span', { class: 'tag new' }, `${num(z.best.score)}/${num(z.best.max_score)}`)))))),
     el('div', { class: 'finish' },
       done ? el('p', { class: 'well-done', role: 'status' }, t('well_done')) : el('button', { type: 'button', id: 'done-btn', class: 'main', onclick: finish }, t('done_button')),
       next && el('a', { class: done ? 'main' : 'plain', href: `#lesson/${next.id}` }, t('next_lesson'))),
     el('p', { id: 'finish-error', class: 'error', role: 'alert' }),
-  ];
+  ].filter(Boolean);
 }
 
 const record = (status) => api('PUT', `/learners/${learner.id}/lessons/${lesson.id}`, { status });
@@ -194,6 +202,7 @@ async function load() {
   const mine = turn;
   state = 'loading';
   lesson = null;
+  leaveQuiz();
   draw();
   try {
     if (!learners.length) learners = await apiGet('/learners');
@@ -204,7 +213,7 @@ async function load() {
         apiGet(`/learners/${learner.id}/lessons`),
         apiGet(`/learners/${learner.id}/results`),
         apiGet(`/learners/${learner.id}/attendance`),
-        view === 'lesson' ? apiGet(`/learners/${learner.id}/lessons/${id}`).catch((err) => {
+        view === 'lesson' || view === 'quiz' ? apiGet(`/learners/${learner.id}/lessons/${id}`).catch((err) => {
           if (err.code === 'not_found') return null; // draft again, or deleted
           throw err;
         }) : null,

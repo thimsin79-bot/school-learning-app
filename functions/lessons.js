@@ -2,6 +2,7 @@
 // parents. Row Level Security decides who sees and changes what.
 import { many, one } from './db.js';
 import { ApiError } from './errors.js';
+import { lessonQuizzes } from './quizzes.js';
 import { checkUploaded, deleteFiles, fileKind, signRead, signUpload } from './storage.js';
 import { text, uuid } from './validate.js';
 
@@ -176,10 +177,11 @@ async function learnerLessons(db, { params }) {
 }
 
 async function learnerLesson(db, { params }) {
-  return withLinks(await one(db, `
+  const lesson = await withLinks(await one(db, `
     select l.id, l.title_km, l.title_en, l.body_km, l.body_en, l.image_path, l.audio_path, l.video_url,
            l.is_sample, p.status as progress, u.subject_id
     ${OPEN} and l.id = $2`, [params.student, params.id]));
+  return { ...lesson, quizzes: await lessonQuizzes(db, params.student, params.id) };
 }
 
 // Opening a finished lesson again does not undo it.

@@ -4,6 +4,7 @@ import { ATTENDANCE_ROUTES } from './attendance.js';
 import { many, one } from './db.js';
 import { ApiError } from './errors.js';
 import { LESSON_ROUTES } from './lessons.js';
+import { QUIZ_ROUTES } from './quizzes.js';
 import { REPORT_ROUTES } from './reports.js';
 import { RESULT_ROUTES } from './results.js';
 import { SCORE_ROUTES } from './scores.js';
@@ -414,6 +415,7 @@ const ROUTES = [
   ['POST', '/students/:id/guardians', admin(addGuardian)],
   ['DELETE', '/guardians/:id', admin(deleteGuardian)],
   ...LESSON_ROUTES,
+  ...QUIZ_ROUTES,
   ...SCORE_ROUTES,
   ...RESULT_ROUTES,
   ...ATTENDANCE_ROUTES,

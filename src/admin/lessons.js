@@ -1,6 +1,7 @@
 // Lesson editor, for admins and for teachers (their own subjects only).
 import { api, apiGet } from '../api.js';
-import { app, button, byId, canLeave, el, errorKey, form, levelTrackName, nameOf, num, people, pick, register, remove, save, select, t, whole } from './ui.js';
+import { findPlace, placeTools } from './places.js';
+import { app, button, byId, canLeave, el, errorKey, form, nameOf, num, people, pick, register, remove, save, t, whole } from './ui.js';
 
 const MB = 1024 * 1024;
 const FILES = {
@@ -14,8 +15,6 @@ let lesson = null; // the full lesson being edited
 let mode = { type: 'lesson' }; // lesson or unit, with an id when editing
 let fileNotice = null; // { kind, key, error }
 let loads = 0; // ignores answers for a choice the user has moved on from
-
-const placeKey = (p) => `${p.level_id}|${p.track_id}`;
 
 // Used by the main menu. The first subject of the level is chosen.
 export function showLevel(value) {
@@ -31,8 +30,7 @@ export async function load() {
   const allPlaces = await apiGet('/places');
   if (mine !== loads) return;
   places = allPlaces;
-  place = places.find((p) => place && placeKey(p) === placeKey(place) && p.subject_id === place.subject_id)
-    ?? places.find((p) => place && placeKey(p) === placeKey(place)) ?? places[0] ?? null;
+  place = findPlace(places, place);
   const newUnits = place ? await apiGet(`/places/${place.level_id}/${place.track_id}/${place.subject_id}/units`) : [];
   const wantsLesson = wanted.type === 'lesson' && wanted.id;
   const found = wantsLesson && newUnits.some((u) => byId(u.lessons, wanted.id));
@@ -61,26 +59,12 @@ async function openLesson(id) {
 }
 const nextOrder = (unitId) => Math.max(0, ...byId(units, unitId).lessons.map((l) => l.sort_order)) + 1;
 
-function placeTools() {
-  const levels = [...new Map(places.map((p) => [placeKey(p), p])).values()];
-  const levelName = (p) => levelTrackName({ name_km: p.level_km, name_en: p.level_en }, { code: p.track_code, name_km: p.track_km, name_en: p.track_en });
-  const here = places.filter((p) => placeKey(p) === placeKey(place));
-  const change = (next) => {
-    if (!canLeave()) { app.redraw(); return; }
-    place = next;
-    mode = { type: 'lesson' };
-    app.notice = null;
-    app.refresh();
-  };
-  return [
-    select({ id: 'lesson-level', class: 'level', 'aria-label': t('level'), onchange: (e) => {
-      const there = places.filter((p) => placeKey(p) === e.target.value);
-      change(there.find((p) => p.subject_id === place.subject_id) ?? there[0]);
-    } }, levels.map((p) => [placeKey(p), levelName(p)]), placeKey(place)),
-    select({ id: 'lesson-subject', 'aria-label': t('subject'), onchange: (e) => change(here.find((p) => p.subject_id === e.target.value)) },
-      here.map((p) => [p.subject_id, nameOf({ name_km: p.subject_km, name_en: p.subject_en })]), place.subject_id),
-  ];
-}
+const tools = () => placeTools('lesson', places, place, (next) => {
+  place = next;
+  mode = { type: 'lesson' };
+  app.notice = null;
+  app.refresh();
+});
 
 const titleOf = (row) => nameOf({ name_km: row.title_km, name_en: row.title_en });
 
@@ -95,7 +79,7 @@ export function render(left, panel) {
     title: t('lessons'),
     total: num(all.length),
     empty: t('no_units'),
-    tools: [...placeTools(), button('add_lesson', () => openNow({ type: 'lesson' })), button('add_unit', () => openNow({ type: 'unit' }))],
+    tools: [...tools(), button('add_lesson', () => openNow({ type: 'lesson' })), button('add_unit', () => openNow({ type: 'unit' }))],
     items: units.flatMap((u) => [
       { head: true, title: `${t('unit_no')}${num(u.number)} ${titleOf(u)}`, selected: mode.id === u.id, onPick: () => openNow({ type: 'unit', id: u.id }) },
       ...u.lessons.map((l) => ({

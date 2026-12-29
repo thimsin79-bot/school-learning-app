@@ -127,3 +127,34 @@ article iframe { display: block; width: 100%; aspect-ratio: 16 / 9; height: auto
 .results dt { font-size: 0.9375rem; color: var(--ink-soft); }
 .results dd { margin: 0; font-weight: 700; }
 .results-link { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; }
+
+/* Exercises */
+.exercises { max-width: 42rem; margin-top: 1.5rem; }
+.exercises small { font-weight: 400; color: var(--ink-soft); }
+.quiz, .review { max-width: 42rem; }
+.quiz ol, .review { display: grid; gap: 1rem; margin: 0; padding: 0; list-style-position: inside; }
+:lang(km) :is(.quiz ol, .review) { list-style-type: khmer; }
+.quiz li, .review li { padding: 0.875rem 1rem; border-radius: 8px; background: var(--field); }
+.prompt { display: inline; font-weight: 600; white-space: pre-line; overflow-wrap: anywhere; }
+.prompt small { font-weight: 400; color: var(--ink-soft); }
+.chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: 0.5rem; margin-top: 0.75rem; }
+.chips label { position: relative; display: flex; cursor: pointer; }
+.chips input { position: absolute; opacity: 0; inset: 0; margin: 0; }
+.chips span { flex: 1; display: grid; place-items: center; min-height: 3rem; padding: 0.375rem 0.75rem; border: 1px solid var(--uniform); border-radius: 6px; background: var(--page); line-height: 1.5; text-align: center; overflow-wrap: anywhere; }
+.chips :checked + span { background: var(--uniform); color: #fff; font-weight: 700; }
+.chips :focus-visible + span { outline: 3px solid var(--chalk-yellow); outline-offset: 2px; }
+.typed { display: block; width: 100%; min-height: 3rem; margin-top: 0.75rem; padding: 0 0.75rem; border: 1px solid var(--uniform); border-radius: 6px; background: var(--page); font: inherit; }
+.pairs fieldset { margin: 0.75rem 0 0; padding: 0; border: 0; min-width: 0; }
+.pairs legend { padding: 0; font-weight: 600; overflow-wrap: anywhere; }
+.pairs .chips { margin-top: 0.25rem; }
+.clock { position: sticky; top: 0; z-index: 1; margin: 0 0 1rem; padding: 0.5rem 1rem; border-radius: 8px; background: var(--chalk-yellow); color: var(--ink); }
+.clock .soon { color: var(--error); }
+.learn .error { color: var(--error); }
+.review { margin-top: 1rem; }
+.review .right { border-left: 6px solid #2f855a; }
+.review .wrong { border-left: 6px solid var(--error); }
+.review .mark { margin: 0.375rem 0; font-weight: 700; }
+.review dl { display: grid; gap: 0.375rem; margin: 0; }
+.review dt { font-size: 0.9375rem; color: var(--ink-soft); }
+.review dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.young .chips span { min-height: 4.5rem; font-size: 1.75rem; }

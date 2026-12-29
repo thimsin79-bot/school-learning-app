@@ -532,3 +532,13 @@ form:has([name='role']):not(:has([name='role'][value='teacher']:checked)) .stage
 /* Address lists: the box to type in comes under its list */
 .field > select + input { margin-top: 0.375rem; }
 .field > select:disabled { color: var(--ink-soft); background: transparent; opacity: 1; }
+
+/* Exercises: the questions to choose from, each with its points */
+.create .field.chosen { grid-template-columns: minmax(0, 1fr) 5.5rem; align-items: center; margin-bottom: 1rem; }
+.field.chosen > legend { grid-column: 1 / -1; }
+.field.chosen > .check span { overflow-wrap: anywhere; line-height: 1.5; }
+.field.chosen > .field { margin: 0; }
+.quiz-results { margin: 1.5rem 0; }
+.quiz-results .scroll { overflow-x: auto; }
+.quiz-results table { width: 100%; border-collapse: collapse; }
+.quiz-results :is(th, td) { padding: 0.5rem; border-bottom: 1px solid var(--rule, #cddaf0); text-align: left; }

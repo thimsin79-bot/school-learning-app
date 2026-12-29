@@ -2,6 +2,7 @@
 // functions this teacher may use there. The API decides; this only shows it.
 import { apiGet } from '../api.js';
 import * as lessons from '../admin/lessons.js';
+import * as quizzes from '../admin/quizzes.js';
 import { drawPage } from '../admin/menu.js';
 import { byId, levelTrackName, nameOf } from '../admin/ui.js';
 import * as attendance from './attendance.js';
@@ -33,6 +34,7 @@ function classRow(c) {
     links: [
       { page: 'students', open: () => students.showClass(c.id) },
       { page: 'lessons', open: places.has(level) && (() => lessons.showLevel(level)) },
+      { page: 'quizzes', open: places.has(level) && (() => quizzes.showLevel(level)) },
       { page: 'attendance', open: byId(daily, c.id) && (() => attendance.showClass(c.id)) },
       { page: 'scores', open: c.subjects.length > 0 && (() => scores.showClass(c.id)) },
       { page: 'results', open: c.has_results && c.subjects.length > 0 && (() => results.showClass(c.id)) },
