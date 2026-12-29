@@ -1,6 +1,6 @@
 // Classes of the chosen year, with a homeroom teacher and one teacher per subject.
 import { api, apiGet } from '../api.js';
-import { app, button, byId, canLeave, el, errorKey, form, levelTrackName, levelTracks, nameOf, people, pick, register, remove, save, select, stageNames, t, userOption, usersWithRole } from './ui.js';
+import { app, button, byId, canLeave, counted, el, errorKey, form, levelTrackName, levelTracks, nameOf, people, pick, register, remove, save, select, stageNames, t, userOption, usersWithRole } from './ui.js';
 import { openImport, showClass } from './students.js';
 
 export const needsYear = true;
@@ -28,6 +28,7 @@ export function render(left, panel) {
   const chosen = byId(classes, selected);
   left.append(...register({
     title: t('classes'),
+    unit: counted('class'),
     empty: t('no_classes'),
     tools: [select({ id: 'class-level', class: 'level', 'aria-label': t('level'), onchange: (e) => {
       if (!canLeave()) { app.redraw(); return; }

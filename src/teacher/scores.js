@@ -51,9 +51,18 @@ export async function load() {
 export function readScore(text, max) {
   const plain = text.trim().replace(/[០-៩]/g, (d) => '០១២៣៤៥៦៧៨៩'.indexOf(d)).replace(',', '.');
   if (!plain) return null;
-  if (!/^\d{1,3}(\.\d{1,2})?$/.test(plain) || Number(plain) > max) return undefined;
+  if (!/^\d{1,6}(\.\d{1,2})?$/.test(plain) || Number(plain) > max) return undefined;
   return Number(plain);
 }
+
+// The text key for a score that is not right, or null.
+export function scoreError(text, max) {
+  const value = readScore(text, max);
+  if (value !== undefined) return null;
+  return readScore(text, Infinity) > max ? `err_over_max:${max}` : 'err_bad_score';
+}
+// While typing, only a score that is too high is told: "7." may still become 7.5.
+export const tooHigh = (max) => (text) => (readScore(text, Infinity) > max ? `err_over_max:${max}` : null);
 
 export function changedBy(row) {
   if (!row.changed_at) return '';
@@ -135,7 +144,8 @@ export function render(left, panel) {
       el('input', { type: 'text', id: 'f-reason', name: 'reason', maxlength: 200, autocomplete: 'off' }))],
     fields: [...rows.map((r) => ({
       name: fieldOf(r.id),
-      check: (value) => (readScore(value, max) === undefined ? 'err_bad_score' : null),
+      check: (value) => scoreError(value, max),
+      live: tooHigh(max),
     })), locked && { name: 'reason', required: true }],
     rowField: fieldOf,
     // Someone else was faster: show their score and name, and keep what was typed here.

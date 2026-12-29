@@ -2,8 +2,9 @@
 // admins and for teachers (their own subjects only).
 import { api, apiGet } from '../api.js';
 import { findPlace, placeTools } from './places.js';
-import { app, button, byId, el, form, nameOf, num, pick, register, remove, save, t, whole } from './ui.js';
+import { app, button, byId, counted, el, form, nameOf, num, pick, register, remove, save, t, whole } from './ui.js';
 
+export const wide = 'form';
 const TYPES = ['choice', 'blank', 'match'];
 const SLOTS = [1, 2, 3, 4, 5, 6];
 const EMPTY = { lessons: [], questions: [], quizzes: [] };
@@ -61,9 +62,12 @@ export function render(left, panel) {
     panel.hidden = true;
     return;
   }
+  const addQuiz = button('add_quiz', () => openNow({ type: 'quiz' }));
+  addQuiz.disabled = !data.lessons.length || !data.questions.length; // the form says what to add first
   left.append(...register({
     title: t('quizzes'),
-    total: num(data.quizzes.length),
+    unit: counted('quiz'),
+    total: data.quizzes.length,
     tools: [
       ...placeTools('quiz', places, place, (next) => {
         place = next;
@@ -71,7 +75,7 @@ export function render(left, panel) {
         app.notice = null;
         app.refresh();
       }),
-      button('add_quiz', () => openNow({ type: 'quiz' })), button('add_question', () => openNow({ type: 'question', kind: 'choice' })),
+      addQuiz, button('add_question', () => openNow({ type: 'question', kind: 'choice' })),
     ],
     items: [
       { head: true, title: t('quizzes'), note: !data.quizzes.length && t('no_quizzes') },

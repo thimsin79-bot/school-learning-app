@@ -22,7 +22,7 @@ function drawMenu() {
     if (a.hash.slice(1) === pageName()) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
-  const all = app.setup?.years ?? [];
+  const all = [...app.setup?.years ?? []].sort((a, b) => b.is_current - a.is_current); // the current one first
   const title = document.querySelector('.tabs [aria-current]').textContent;
   $('menu-btn').textContent = title;
   $('menu-btn').setAttribute('aria-label', `${t('main_menu')}: ${title}`);

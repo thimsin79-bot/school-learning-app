@@ -13,6 +13,8 @@ export const t = (key) => app.dict[key] ?? key;
 export const nameOf = (row) => (app.lang === 'en' && (row.name_en || row.full_name_en)) || row.name_km || row.full_name_km || row.name;
 export const people = (n) => `${num(n)} ${t(Number(n) === 1 ? 'person' : 'people')}`; // 1 student, 2 students
 export const num = (value) => (app.lang === 'km' ? String(value).replace(/\d/g, (d) => '០១២៣៤៥៦៧៨៩'[d]) : String(value));
+// For the total above a list: counted('lesson')(7) is "7 lessons".
+export const counted = (word) => (n) => `${num(n)} ${t(Number(n) === 1 ? `count_${word}` : `count_${word}_many`)}`;
 export const day = (iso) => num(iso.split('-').reverse().join('/'));
 export const byId = (list, id) => list.find((item) => item.id === id);
 export const loginName = (email) => email.replace(/@school\.invalid$/, '');
@@ -147,8 +149,9 @@ export async function remove(question, action) {
 
 // The left side: a class register with a title, a total, tools and rows.
 // items: { id, title, note, code, onPick, selected, control, number }
-// number replaces the running row number.
-export function register({ title, total, tools = [], items, empty, search }) {
+// number replaces the running row number. total is a number, or ready text;
+// unit turns a number into words, such as people or counted('lesson').
+export function register({ title, total, tools = [], items, empty, search, unit = num }) {
   const rows = items.map((item) => {
     const words = [el('strong', {}, item.title), item.note && el('small', {}, item.note)];
     return el('li', {
@@ -160,7 +163,7 @@ export function register({ title, total, tools = [], items, empty, search }) {
         : el('div', { class: 'pick' }, words),
       item.control ?? el('span', { class: 'code' }, item.code ?? ''));
   });
-  const count = el('span', { class: 'count' }, total ?? (items.length ? num(items.length) : ''));
+  const count = el('span', { class: 'count' }, typeof total === 'string' ? total : unit(total ?? items.length));
   const none = el('p', { class: 'empty', hidden: items.length > 0 }, empty ?? '');
   const searchBox = search && el('input', {
     type: 'search', 'aria-label': t('search'), placeholder: t('search'), value: search.value,
@@ -174,7 +177,7 @@ export function register({ title, total, tools = [], items, empty, search }) {
       if (!row.hidden) shown += 1;
     });
     if (items.length) {
-      count.textContent = num(shown);
+      count.textContent = unit(shown);
       none.hidden = shown > 0;
       none.textContent = t('no_match');
     }
@@ -245,6 +248,11 @@ function clearError(node, name) {
     else input.removeAttribute('aria-describedby');
   }
 }
+// A key may carry a number after a colon: "err_over_max:10".
+function errorText(key) {
+  const [name, value] = key.split(':');
+  return value ? `${t(name)} ${num(value)}` : t(name);
+}
 function showErrors(node, errors, focus = false) {
   for (const name of Object.keys(node.fieldErrors ?? {})) clearError(node, name);
   node.fieldErrors = { ...errors };
@@ -252,7 +260,7 @@ function showErrors(node, errors, focus = false) {
     const row = rowOf(node, name);
     const id = `f-${name}-error`;
     row.classList.add('invalid');
-    row.append(el('p', { class: 'field-error', id }, t(key)));
+    row.append(el('p', { class: 'field-error', id, role: 'alert' }, errorText(key)));
     for (const input of inputsOf(row)) {
       input.setAttribute('aria-invalid', 'true');
       input.setAttribute('aria-describedby', [input.getAttribute('aria-describedby'), id].filter(Boolean).join(' '));
@@ -268,6 +276,7 @@ function showErrors(node, errors, focus = false) {
 // onRefused runs after those errors are shown.
 // body replaces the usual list of boxes, for example with a table.
 // A field may have required, and check(value, values, input) that returns a text key.
+// live(value) does the same while the user is typing, for what is wrong already.
 export function form({ key, title, fields: rows, submit = 'save', onSubmit, notice = true, serverErrors = {}, errors, isDirty: dirty, body, rowField, onRefused }) {
   const fields = rows.filter(Boolean).flatMap((f) => f.fields ?? f);
   const send = el('button', { type: 'submit', class: 'main', form: 'panel-form' }, t(submit));
@@ -311,6 +320,11 @@ export function form({ key, title, fields: rows, submit = 'save', onSubmit, noti
   el('div', { class: 'actions' }, result, send));
   function fixed(event) {
     const name = event.target.closest('[data-field]')?.dataset.field;
+    const early = fields.find((f) => f.live && f.name === event.target.name)?.live(event.target.value);
+    if (early) {
+      if (node.fieldErrors?.[name] !== early) showErrors(node, { ...node.fieldErrors, [name]: early });
+      return;
+    }
     if (!name || !node.fieldErrors?.[name]) return;
     clearError(node, name);
     if (!Object.keys(node.fieldErrors).length) {

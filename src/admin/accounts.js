@@ -2,7 +2,7 @@
 // caller is an admin, so this form gives no extra power to anyone else.
 import { createAccount, resetPassword } from '../auth.js';
 import { api } from '../api.js';
-import { app, button, byId, form, loginName, pick, readStages, register, save, select, stageFields, stageNames, t } from './ui.js';
+import { app, button, byId, counted, form, nameOf, loginName, pick, readStages, register, save, select, stageFields, stageNames, t } from './ui.js';
 
 export const wide = 'form';
 const MIN_PASSWORD = 10;
@@ -30,15 +30,23 @@ export function enter() {
   isAsked = false;
 }
 
+// "S-001, 2A" for a student; a parent has the names of the children too.
+function linkOf(u) {
+  if (!u.students || !['student', 'parent'].includes(u.role)) return '';
+  const one = (s) => [u.role === 'parent' && nameOf(s), s.student_code, s.class_name ?? t('no_class')].filter(Boolean).join(' · ');
+  return u.students.map(one).join('; ') || t('no_linked_student');
+}
+
 export function render(left, panel) {
   const users = app.setup.users.filter((u) => !filter || u.role === filter);
   left.append(...register({
     title: t('accounts'),
+    unit: counted('account'),
     empty: t('no_match'),
     search: { value: search, onChange: (value) => { search = value; } },
     tools: [button('create_title', () => pick(() => { resetId = null; stagesId = null; })), select({ 'aria-label': t('create_role'), onchange: (e) => { filter = e.target.value; app.redraw(); } },
       [['', t('all_roles')], ...ROLES.map((r) => [r, t(`role_${r}`)])], filter)],
-    items: users.map((u) => ({ title: u.name, note: [loginName(u.email), t(`role_${u.role}`), u.role === 'teacher' && (stageNames(u) || t('no_stage'))].filter(Boolean).join(', '),
+    items: users.map((u) => ({ title: u.name, note: [loginName(u.email), t(`role_${u.role}`), u.role === 'teacher' && (stageNames(u) || t('no_stage')), linkOf(u)].filter(Boolean).join(', '),
       selected: u.id === resetId || u.id === stagesId,
       onPick: u.role === 'teacher' ? () => pick(() => { stagesId = u.id; resetId = null; }) : null,
       control: button('reset_password', () => pick(() => { resetId = u.id; stagesId = null; })) })),

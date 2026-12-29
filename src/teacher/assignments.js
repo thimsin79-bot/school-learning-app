@@ -1,8 +1,9 @@
 // Homework of a class and subject: giving it, reading the work sent, and marking.
 import { api, apiGet } from '../api.js';
-import { app, button, byId, canLeave, day, el, form, nameOf, num, pick, register, remove, save, select, t } from '../admin/ui.js';
-import { otherYear, readScore } from './scores.js';
+import { app, button, byId, canLeave, counted, day, el, form, nameOf, num, pick, register, remove, save, select, t } from '../admin/ui.js';
+import { otherYear, readScore, scoreError, tooHigh } from './scores.js';
 
+export const wide = 'form';
 let classes = [];
 let choice = {}; // { klass, subject } ids
 let data = null; // { students, lessons, assignments }
@@ -63,6 +64,7 @@ export function render(left, panel) {
   }
   left.append(...register({
     title: t('assignments'),
+    unit: counted('homework'),
     empty: t('no_assignments'),
     tools: [
       select({ id: 'work-class', 'aria-label': t('class'), onchange: (e) => change({ klass: e.target.value, subject: choice.subject }) }, classes.map((c) => [c.id, c.name]), klass.id),
@@ -145,7 +147,7 @@ function markForm(panel, task, row) {
       submit: 'save_mark',
       fields: [
         task.max_score && { name: 'score', label: `${t('score')} (${num(0)}–${num(task.max_score)})`, value: row.score === null ? '' : num(row.score), attrs: { inputmode: 'decimal' },
-          check: (v) => (readScore(v, task.max_score) === undefined ? 'err_bad_score' : null) },
+          check: (v) => scoreError(v, task.max_score), live: tooHigh(task.max_score) },
         { name: 'comment', label: t('teacher_comment'), type: 'textarea', value: row.teacher_comment, hint: t('mark_hint'), attrs: { rows: 3, maxlength: 1000 } },
       ],
       onSubmit: (v) => save(async () => {

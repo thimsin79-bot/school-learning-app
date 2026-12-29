@@ -3,7 +3,7 @@
 import { api, apiGet } from '../api.js';
 import { profileForm, workList } from '../teacher/profile-form.js';
 import { newTeacher } from './accounts.js';
-import { app, button, byId, canLeave, el, form, nameOf, num, pick, register, save, select, t } from './ui.js';
+import { app, button, byId, canLeave, counted, el, form, nameOf, num, pick, register, save, select, t } from './ui.js';
 
 export const wide = 'form';
 let teachers = [];
@@ -77,6 +77,7 @@ function assignForm() {
 export function render(left, panel) {
   left.append(...register({
     title: t('teachers'),
+    unit: counted('teacher'),
     empty: t('no_teachers'),
     search: { value: search, onChange: (value) => { search = value; } },
     tools: [button('add_teacher', () => {

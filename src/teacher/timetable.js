@@ -112,6 +112,54 @@ function weekForm(panel) {
   }));
 }
 
+// Fills the boxes of the form below, so 12 hours need not be typed one by one.
+// Nothing is saved before the admin has looked at it and pressed Save.
+const LESSON = { KINDERGARTEN: 30, PRIMARY: 40, LOWER_SEC: 50, UPPER_SEC: 50 }; // minutes of a study hour, BUILD-APP.md section 5
+function fillTools() {
+  const node = () => document.getElementById('panel-form');
+  const told = el('p', { class: 'hint', role: 'status' });
+  const put = (name, value) => { node().elements[name].value = value; };
+  const done = (key, error) => {
+    told.className = error ? 'hint error' : 'hint';
+    told.textContent = t(key);
+    if (!error) node().dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  const box = (id, label, props) => el('div', { class: 'field' }, el('label', { for: id }, t(label)), el('input', { id, ...props }));
+  const number = (id, label, min, max, value) => box(id, label, { type: 'number', min, max, step: 1, inputmode: 'numeric', value: String(value) });
+  const fill = () => {
+    const read = (id) => document.getElementById(id);
+    const boxes = ['fill-first', 'fill-count', 'fill-start', 'fill-length', 'fill-break'].map(read);
+    if (boxes.some((b) => !b.value || !b.validity.valid)) { done('err_fill', true); return; }
+    const [first, count, , length, pause] = boxes.map((b) => Number(b.value));
+    const [h, m] = boxes[2].value.split(':').map(Number);
+    const start = (i) => h * 60 + m + i * (length + pause);
+    if (first + count - 1 > ROWS || start(count - 1) + length >= 24 * 60) { done('err_fill', true); return; }
+    const clock = (n) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+    for (let i = 0; i < count; i += 1) {
+      put(`from_${first - 1 + i}`, clock(start(i)));
+      put(`to_${first - 1 + i}`, clock(start(i) + length));
+    }
+    done('filled_check');
+  };
+  const others = settings.filter((s) => s.stage_id !== stage && s.periods.length);
+  const copy = () => {
+    const from = settings.find((s) => s.stage_id === document.getElementById('copy-stage').value);
+    for (const d of DAYS) node().elements[`day_${d}`].checked = from.weekdays.includes(d);
+    for (let i = 0; i < ROWS; i += 1) {
+      put(`from_${i}`, from.periods[i]?.starts_at ?? '');
+      put(`to_${i}`, from.periods[i]?.ends_at ?? '');
+    }
+    done('filled_check');
+  };
+  return el('section', { class: 'fill-tools' }, el('h3', {}, t('fill_hours')), el('p', { class: 'hint' }, t('fill_hint')),
+    el('div', { class: 'fill-row' }, number('fill-first', 'fill_first', 1, ROWS, 1), number('fill-count', 'fill_count', 1, ROWS, 4),
+      box('fill-start', 'fill_start', { type: 'time' }), number('fill-length', 'fill_length', 10, 180, LESSON[byId(app.setup.stages, stage).code] ?? 50),
+      number('fill-break', 'fill_break', 0, 120, 0), button('fill_button', fill)),
+    others.length > 0 && el('div', { class: 'fill-row' }, el('div', { class: 'field' }, el('label', { for: 'copy-stage' }, t('copy_from')),
+      select({ id: 'copy-stage' }, others.map((s) => [s.stage_id, nameOf(byId(app.setup.stages, s.stage_id))]), others[0].stage_id)), button('copy_button', copy)),
+    told);
+}
+
 function settingsForm(panel) {
   const now = settings.find((s) => s.stage_id === stage);
   const pair = (v, n, other) => (!v && other ? 'err_required' : null);
@@ -121,6 +169,7 @@ function settingsForm(panel) {
         if (canLeave()) { stage = e.target.value; app.notice = null; }
         app.redraw();
       } }, app.setup.stages.map((s) => [s.id, nameOf(s)]), stage)),
+    fillTools(),
     form({
       key: `hours:${stage}`,
       title: t('days_and_hours'),

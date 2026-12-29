@@ -3,7 +3,7 @@ import { api, apiGet } from '../api.js';
 import { decodeFile, readStudents, TEMPLATE } from '../csv.js';
 import { addCopyButton, detailFields, drawRoster, splitDetails } from '../teacher/roster.js';
 import { printRoster } from '../teacher/print.js';
-import { app, button, byId, canLeave, day, el, errorKey, form, levelTracks, nameOf, num, pick, register, remove, save, select, t, userOption, usersWithRole } from './ui.js';
+import { app, button, byId, canLeave, day, el, errorKey, form, levelTracks, nameOf, num, people, pick, register, remove, save, select, t, userOption, usersWithRole } from './ui.js';
 
 export const needsYear = true;
 export let wide = true; // the list and the form are separate pages, each over the whole width
@@ -118,6 +118,7 @@ function renderStudents(left, panel) {
   const shown = inFilter();
   left.append(...register({
     title: t('students'),
+    unit: people,
     empty: t('empty_admin'),
     search: { value: search, onChange: (value) => { search = value; } },
     tools: [

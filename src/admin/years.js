@@ -1,7 +1,8 @@
 // Academic years and their two semesters.
 import { api } from '../api.js';
-import { app, button, byId, day, el, form, pick, register, remove, save, t } from './ui.js';
+import { app, button, byId, counted, day, el, form, pick, register, remove, save, t } from './ui.js';
 
+export const wide = 'form';
 let selected = null;
 
 // Every month that has a day in the semester, in order. Same rule as the API.
@@ -13,16 +14,18 @@ function monthsOf(term) {
 }
 
 export function render(left, panel) {
-  const { years } = app.setup;
+  // The current year first, then the newest.
+  const years = [...app.setup.years].sort((a, b) => b.is_current - a.is_current || b.start_date.localeCompare(a.start_date));
   const year = byId(years, selected);
   left.append(...register({
     title: t('years'),
+    unit: counted('year'),
     empty: t('no_years'),
     tools: [button('add_year', () => pick(() => { selected = null; }))],
     items: years.map((y) => ({
       title: y.name,
       note: `${day(y.start_date)} – ${day(y.end_date)}`,
-      code: y.is_current ? t('current') : '',
+      control: y.is_current ? el('span', { class: 'tag new' }, t('current')) : null,
       selected: y.id === selected,
       onPick: () => pick(() => { selected = y.id; }),
     })),

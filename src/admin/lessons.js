@@ -1,7 +1,7 @@
 // Lesson editor, for admins and for teachers (their own subjects only).
 import { api, apiGet } from '../api.js';
 import { findPlace, placeTools } from './places.js';
-import { app, button, byId, canLeave, el, errorKey, form, nameOf, num, people, pick, register, remove, save, t, whole } from './ui.js';
+import { app, button, byId, canLeave, counted, el, errorKey, form, nameOf, num, people, pick, register, remove, save, t, whole } from './ui.js';
 
 export const wide = 'form';
 const MB = 1024 * 1024;
@@ -78,7 +78,8 @@ export function render(left, panel) {
   const all = units.flatMap((u) => u.lessons);
   left.append(...register({
     title: t('lessons'),
-    total: num(all.length),
+    unit: counted('lesson'),
+    total: all.length,
     empty: t('no_units'),
     tools: [...tools(), button('add_lesson', () => openNow({ type: 'lesson' })), button('add_unit', () => openNow({ type: 'unit' }))],
     items: units.flatMap((u) => [

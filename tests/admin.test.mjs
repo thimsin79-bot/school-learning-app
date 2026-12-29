@@ -265,3 +265,14 @@ test('CSV: quotes, Khmer titles, semicolons, encodings', () => {
   assert.equal(decodeFile(utf16), 'ក\tខ');
   assert.throws(() => decodeFile(new Uint8Array([0x61, 0xe1, 0x2c])), /encoding/);
 });
+
+test('accounts: the linked student and class, and the children of a parent', async () => {
+  const list = await call(ADMIN, 'GET', '/setup');
+  const of = (who) => list.users.find((u) => u.id === who).students;
+  const linked = (await db.query(`select s.student_code, s.auth_user_id from students s where s.auth_user_id is not null`)).rows;
+  for (const s of linked) assert.deepEqual(of(s.auth_user_id).map((x) => x.student_code), [s.student_code]);
+  const children = (await db.query(`select s.student_code from student_guardians g join students s on s.id = g.student_id where g.parent_user_id = '${PARENT}' order by 1`)).rows;
+  assert.deepEqual(of(PARENT).map((x) => x.student_code), children.map((x) => x.student_code));
+  assert.ok(linked.length + children.length > 0);
+  assert.deepEqual(of(TEACHER), []);
+});

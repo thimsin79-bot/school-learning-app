@@ -71,7 +71,14 @@ async function setup(db) {
     subjects: await many(db, 'select id, code, name_km, name_en, parent_id from public.subjects order by code'),
     users: await many(db, `
       select u.id, u.name, u.email, u.role,
-             coalesce((select json_agg(ts.stage_id) from public.teacher_stages ts where ts.teacher_id = u.id), '[]') as stage_ids
+             coalesce((select json_agg(ts.stage_id) from public.teacher_stages ts where ts.teacher_id = u.id), '[]') as stage_ids,
+             -- the student of a login, or the children of a parent, with the class of this year
+             coalesce((select json_agg(json_build_object('student_code', s.student_code, 'name_km', s.full_name_km, 'name_en', s.full_name_en,
+                         'class_name', (select c.name from public.enrollments e join public.classes c on c.id = e.class_id
+                            join public.academic_years y on y.id = c.academic_year_id and y.is_current
+                            where e.student_id = s.id and e.status = 'active' limit 1)) order by s.student_code)
+                       from public.students s where s.auth_user_id = u.id
+                          or exists (select 1 from public.student_guardians g where g.student_id = s.id and g.parent_user_id = u.id)), '[]') as students
       from public.app_users() u order by u.role, u.name`),
   };
 }

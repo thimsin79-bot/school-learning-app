@@ -3,7 +3,7 @@
 import { api, apiGet } from '../api.js';
 import { addCopyButton, detailFields, drawRoster, splitDetails } from './roster.js';
 import { printRoster } from './print.js';
-import { app, button, byId, day, el, form, nameOf, pick, register, remove, save, select, t } from '../admin/ui.js';
+import { app, button, byId, day, el, form, nameOf, people, pick, register, remove, save, select, t } from '../admin/ui.js';
 
 let students = [];
 let search = '';
@@ -77,6 +77,7 @@ export function render(left, panel) {
     .sort((a, b) => a[1].localeCompare(b[1], 'km', { numeric: true }));
   left.append(...register({
     title: t('students_teacher'),
+    unit: people,
     empty: t('empty_teacher'),
     search: { value: search, onChange: (value) => { search = value; } },
     tools: [select({ id: 'class-filter', 'aria-label': t('class'), onchange: (e) => { filter = e.target.value; selected = null; app.redraw(); } },
