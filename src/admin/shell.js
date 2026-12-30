@@ -23,7 +23,7 @@ function drawMenu() {
     else a.removeAttribute('aria-current');
   });
   const all = [...app.setup?.years ?? []].sort((a, b) => b.is_current - a.is_current); // the current one first
-  const title = document.querySelector('.tabs [aria-current]').textContent;
+  const title = document.querySelector('.tabs [aria-current]')?.textContent ?? t('main_menu'); // #home has no link here
   $('menu-btn').textContent = title;
   $('menu-btn').setAttribute('aria-label', `${t('main_menu')}: ${title}`);
   document.querySelector('.tabs').setAttribute('aria-label', t('main_menu'));
@@ -124,7 +124,7 @@ function openMenu(isOpen) {
   $('menu-btn').setAttribute('aria-expanded', String(isOpen));
   $('backdrop').hidden = !isOpen;
   document.querySelector('.desk').inert = isOpen;
-  if (isOpen) document.querySelector('.tabs [aria-current]').focus();
+  if (isOpen) (document.querySelector('.tabs [aria-current]') ?? document.querySelector('.tabs a')).focus();
   else $('menu-btn').focus({ preventScroll: true });
 }
 function watchMenu() {
