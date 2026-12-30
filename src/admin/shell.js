@@ -175,6 +175,8 @@ export async function start(options) {
   if (current) {
     app.user = current.user;
     $('user-name').textContent = current.user.name || current.user.email;
+    // An account named like its role, such as "admin", shows the word once.
+    $('user-name').nextElementSibling.hidden = $('user-name').textContent.trim().toLowerCase() === area.role;
     $('content').hidden = false;
     draw();
     await app.refresh();
