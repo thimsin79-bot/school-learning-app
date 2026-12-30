@@ -29,7 +29,11 @@ function schoolForm() {
       showBrand(v); // the top bar changes at once
     }),
   });
-  node.querySelector('.actions').before(pictureField('logo', school.logo));
+  // The profile starts with the logo and the name, as the printed pages do.
+  const logo = pictureField('logo', school.logo);
+  const names = [school.name_km, school.name_en].filter(Boolean);
+  if (names.length) logo.querySelector('.picture-box').after(el('p', { class: 'school-title' }, el('strong', {}, names[0]), names[1] && el('span', {}, names[1])));
+  node.querySelector('h2').after(logo);
   return node;
 }
 
