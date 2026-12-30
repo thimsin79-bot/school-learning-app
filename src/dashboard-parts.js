@@ -10,7 +10,7 @@ export const tile = (page, label, value, note, open) => el('a', { class: 'tile',
 
 // Columns: how many of the marked students came, for the last days with attendance.
 export function daysChart(days) {
-  if (!days.length) return el('section', { class: 'card' }, el('h3', {}, t('came_chart')), el('p', { class: 'note' }, t('no_attendance_yet')));
+  if (!days.length) return el('section', { class: 'card chart' }, el('h3', {}, t('came_chart')), el('p', { class: 'note' }, t('no_attendance_yet')));
   const tip = el('p', { class: 'tip', hidden: true });
   const show = (d, column) => {
     tip.replaceChildren(el('strong', {}, `${num(percent(d.came, d.marked))}%`), ` ${day(d.date)}, ${num(d.came)}/${num(d.marked)}`);
@@ -19,7 +19,7 @@ export function daysChart(days) {
     tip.style.left = `${Math.max(0, Math.min(left, column.offsetParent.offsetWidth - tip.offsetWidth))}px`;
   };
   const last = days.at(-1);
-  return el('section', { class: 'card' }, el('h3', {}, t('came_chart')), el('p', { class: 'hint' }, t('came_hint')),
+  return el('section', { class: 'card chart' }, el('h3', {}, t('came_chart')), el('p', { class: 'hint' }, t('came_hint')),
     el('div', { class: 'columns', role: 'img', 'aria-label': `${t('came_chart')}: ${day(last.date)} ${num(percent(last.came, last.marked))}%`, onpointerleave: () => { tip.hidden = true; } },
       el('div', { class: 'scale' }, [100, 50, 0].map((n) => el('span', {}, `${num(n)}%`))),
       el('div', { class: 'plot' }, tip, days.map((d) => {

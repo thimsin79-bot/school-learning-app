@@ -8,6 +8,7 @@ import { afterDraw, app, beforeDraw, button, byId, canLeave, el, errorKey, isDir
 
 let area; // { role, pages, menu, loadSetup }, from start()
 let menuYear; // the year the menu at the side was loaded for
+const PAGE_LINKS = '.tabs a, .bar-page'; // the sidebar and the top bar
 const $ = (id) => document.getElementById(id);
 const pageName = () => {
   const wanted = window.location.hash.slice(1);
@@ -18,12 +19,12 @@ let drawnPage = '';
 let state = 'loading'; // loading, ready, or an error key
 
 function drawMenu() {
-  document.querySelectorAll('.tabs a').forEach((a) => {
+  document.querySelectorAll(PAGE_LINKS).forEach((a) => {
     if (a.hash.slice(1) === pageName()) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
   const all = [...app.setup?.years ?? []].sort((a, b) => b.is_current - a.is_current); // the current one first
-  const title = document.querySelector('.tabs [aria-current]')?.textContent ?? t('main_menu'); // #home has no link here
+  const title = document.querySelector(':is(.tabs, .bar) [aria-current]')?.textContent ?? t('main_menu'); // #home has no link here
   $('menu-btn').textContent = title;
   $('menu-btn').setAttribute('aria-label', `${t('main_menu')}: ${title}`);
   document.querySelector('.tabs').setAttribute('aria-label', t('main_menu'));
@@ -160,8 +161,8 @@ export async function start(options) {
     else window.history.replaceState(null, '', `#${drawnPage}`);
   });
   // The address does not change when the open tab is pressed again.
-  document.querySelector('.tabs').addEventListener('click', (event) => {
-    const link = event.target.closest('a');
+  document.addEventListener('click', (event) => {
+    const link = event.target.closest(PAGE_LINKS);
     if (!link || link.hash !== window.location.hash) return;
     event.preventDefault();
     if (canLeave()) enter();

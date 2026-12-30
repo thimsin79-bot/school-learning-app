@@ -58,7 +58,7 @@ export function sections() {
   const places = levelTracks();
   return [
     ...app.setup.stages.map((stage) => ({ name: nameOf(stage), rows: places.filter((p) => p.level.stage_id === stage.id).map(levelRow) })),
-    { name: t('whole_school'), rows: [{ id: 'school', links: [{ page: 'teachers', open: () => {} }, { page: 'years', open: () => {} }, { page: 'accounts', open: () => {} }, { page: 'settings', open: () => {} }] }] },
+    { name: t('whole_school'), rows: [{ id: 'school', links: [{ page: 'teachers', open: () => {} }, { page: 'years', open: () => {} }, { page: 'accounts', open: () => {} }] }] },
   ];
 }
 

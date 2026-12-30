@@ -1,6 +1,6 @@
 /* An icon for each module: the row of pages, the main menu, the side menu, and the
    buttons of students and parents. Drawn in the colour of the text beside it. */
-:is(.tabs a, .functions > *, .results-link)::before {
+:is(.tabs a, .bar-page, .functions > *, .results-link)::before {
   content: '';
   flex: none;
   width: 1.375rem;
@@ -10,7 +10,7 @@
   mask: var(--icon) center / contain no-repeat;
 }
 @media (forced-colors: active) {
-  :is(.tabs a, .functions > *, .results-link)::before { forced-color-adjust: none; background: LinkText; }
+  :is(.tabs a, .bar-page, .functions > *, .results-link)::before { forced-color-adjust: none; background: LinkText; }
 }
 :is([href='#dashboard'], [data-page='dashboard']) { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 18a9 9 0 1 1 15 0 M12 14l4-5 M12 14h.01'/%3E%3C/svg%3E"); }
 :is([href='#home'], [data-page='home']) { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z'/%3E%3C/svg%3E"); }
