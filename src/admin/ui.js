@@ -68,7 +68,7 @@ const ERROR_KEYS = new Set(['duplicate', 'in_use', 'missing', 'too_long', 'inval
   'unauthorized', 'forbidden', 'not_found', 'no_rows', 'too_many_rows', 'encoding', 'columns', 'exists',
   'bad_score', 'score_conflict', 'score_locked', 'not_in_class', 'no_scores', 'bad_max', 'no_test', 'bad_month', 'month_locked', 'results_locked', 'reason_missing',
   'status_changed', 'not_complete', 'score_needed', 'wrong_stage', 'stage_in_use', 'stage_missing', 'sessions_open', 'day_closed', 'attendance_conflict',
-  'bad_phone', 'bad_username', 'bad_password', 'bad_number', 'bad_video', 'file_type', 'file_missing', 'file_big', 'upload', 'same_choice', 'no_questions', 'already_sent', 'work_marked', 'empty_work', 'max_too_low', 'too_many_photos', 'bad_timetable', 'time_in_use', 'rules_locked', 'bad_rules', 'bad_picture', 'has_teacher', 'nothing_marked', 'periods_overlap', 'bad_time']);
+  'bad_phone', 'bad_username', 'bad_password', 'bad_number', 'bad_video', 'file_type', 'file_missing', 'file_big', 'upload', 'same_choice', 'no_questions', 'already_sent', 'work_marked', 'empty_work', 'max_too_low', 'too_many_photos', 'bad_timetable', 'time_in_use', 'rules_locked', 'bad_rules', 'bad_picture', 'has_teacher', 'account_linked', 'nothing_marked', 'periods_overlap', 'bad_time']);
 export function errorKey(err) {
   if (!ERROR_KEYS.has(err.code)) console.error(err);
   return ERROR_KEYS.has(err.code) ? `err_${err.code}` : 'err_server';
@@ -190,8 +190,11 @@ export function register({ title, total, tools = [], items, empty, search, unit 
   ];
 }
 
+// A star after the name of a box that must be filled in.
+const star = (field) => field.required && el('span', { class: 'star', 'aria-hidden': 'true' }, ' *');
+
 function control(field, id) {
-  const common = { id, name: field.name, 'aria-describedby': field.hint ? `${id}-hint` : null, ...field.attrs };
+  const common = { id, name: field.name, 'aria-required': field.required ? 'true' : null, 'aria-describedby': field.hint ? `${id}-hint` : null, ...field.attrs };
   if (field.type === 'select') return select(common, field.options, field.value);
   if (field.type === 'textarea') return el('textarea', { rows: 6, maxlength: 20000, ...common, value: field.value ?? '' });
   return el('input', { type: field.type ?? 'text', maxlength: field.type ? null : 100, autocomplete: 'off', ...common, value: field.value ?? '' });
@@ -202,13 +205,13 @@ function fieldRow(field) {
   const props = (kind) => ({ class: `field ${kind}`, 'data-field': field.name });
   if (field.type === 'group') return el('fieldset', { class: `field pair ${field.name ?? ''}` }, el('legend', {}, field.label), field.fields.map(fieldRow));
   if (field.type === 'radios') {
-    return el('fieldset', props('roles'), el('legend', {}, field.label), field.options.map(([value, label]) => el('label', {},
+    return el('fieldset', props('roles'), el('legend', {}, field.label, star(field)), field.options.map(([value, label]) => el('label', {},
       el('input', { type: 'radio', name: field.name, value, checked: field.value === value }), el('span', {}, label))));
   }
   if (field.type === 'checkbox') {
     return el('label', { class: 'check' }, el('input', { type: 'checkbox', name: field.name, checked: field.value, onchange: field.onchange, 'data-ignore': field.ignore }), el('span', {}, field.label));
   }
-  return el('div', props(''), el('label', { for: id }, field.label), control(field, id),
+  return el('div', props(''), el('label', { for: id }, field.label, star(field)), control(field, id),
     field.hint && el('p', { class: 'hint', id: `${id}-hint` }, field.hint));
 }
 
@@ -226,6 +229,8 @@ function findErrors(fields, node, values) {
     let key = null;
     if (input.validity?.badInput) key = field.type === 'date' ? 'err_bad_date' : field.check('');
     else if (!value) key = field.required ? (['select', 'radios'].includes(field.type) ? 'err_choose' : 'err_required') : null;
+    // The same years as in the API: 0024 is a typing mistake.
+    if (!key && value && field.type === 'date' && (value < '1900-01-01' || value > '2100-12-31')) key = 'err_bad_date';
     // Some empty boxes depend on another one, such as the end of a semester.
     if (!key && (value || field.checkEmpty)) key = field.check?.(value, values, input) ?? null;
     if (key) errors[field.name] = key;

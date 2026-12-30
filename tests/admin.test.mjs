@@ -288,3 +288,27 @@ test('dashboard: counts of the current year, for the admin only', async () => {
   assert.equal(d.teachers, 3);
   assert.deepEqual(d.days, []);
 });
+
+test('data that makes no sense is refused with a clear code, not a server error', async () => {
+  const add = (more) => call(ADMIN, 'POST', '/students', { student_code: 'BAD-1', full_name_km: 'សិស្ស', ...more });
+  for (const birth_date of ['0024-01-01', '1899-12-31', '2101-01-01', '2099-01-01', '2020-02-30']) await refuses(add({ birth_date }), 'bad_date');
+  await refuses(add({ full_name_en: 'a\u0000b' }), 'invalid');
+  await refuses(add({ details: { came_from: 'a\u0000b' } }), 'invalid');
+  await refuses(add({ class_id: classA }), 'missing'); // a class without its year
+  await refuses(call(ADMIN, 'POST', '/years', { ...YEAR, name: 'Bad', is_current: false, terms: 'x' }), 'invalid');
+  await refuses(call(ADMIN, 'PUT', `/teachers/${TEACHER}`, { birth_date: '2099-01-01' }), 'bad_date');
+});
+
+test('account links: counted for the admin only, so a linked account is not deleted', async () => {
+  const links = (who, account) => call(who, 'GET', `/accounts/${account}/links`);
+  for (const who of [TEACHER, PARENT, STUDENT]) await refuses(links(who, TEACHER), 'forbidden');
+  const count = async (sql, account) => (await db.query(`select count(*)::int as n from ${sql}`, [account])).rows[0].n;
+  for (const account of [ADMIN, TEACHER, OTHER_TEACHER, PARENT, STUDENT, HOMEROOM]) {
+    assert.deepEqual({ ...await links(ADMIN, account) }, {
+      students: await count('students where auth_user_id = $1', account),
+      children: await count('student_guardians where parent_user_id = $1', account),
+      classes: await count('classes c where homeroom_teacher_id = $1 or exists (select 1 from class_teachers ct where ct.class_id = c.id and ct.teacher_id = $1)', account),
+    });
+  }
+  await refuses(links(ADMIN, '00000000-0000-0000-0000-0000000000ff'), 'not_found');
+});

@@ -4,7 +4,7 @@ import { isPhone } from '../src/student-fields.js';
 import { classSubjects } from './class-subjects.js';
 import { many, one } from './db.js';
 import { ApiError } from './errors.js';
-import { date, optionalPicture, optionalText, sex, uuid } from './validate.js';
+import { birthDate, date, optionalPicture, optionalText, sex, uuid } from './validate.js';
 
 const FIELDS = `p.staff_code, p.start_date::text as start_date, p.name_latin, p.sex, p.birth_date::text as birth_date,
   p.phone, p.address, p.qualification, p.specialty, p.bio`;
@@ -38,7 +38,7 @@ function read(body, names) {
     start_date: optionalDate,
     name_latin: (v) => optionalText(v, 100),
     sex,
-    birth_date: optionalDate,
+    birth_date: birthDate,
     phone: (v) => {
       const clean = optionalText(v, 60);
       if (clean && !isPhone(clean)) throw new ApiError(400, 'bad_phone');

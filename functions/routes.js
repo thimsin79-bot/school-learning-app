@@ -16,7 +16,7 @@ import { DETAILS_JSON, saveDetails } from './student-details.js';
 import { importStudents } from './student-import.js';
 import { TEACHER_ROUTES } from './teachers.js';
 import { TIMETABLE_ROUTES } from './timetable.js';
-import { date, isDate, isUuid, optionalText, optionalUuid, sex, studentCode, text, uuid } from './validate.js';
+import { birthDate, date, isDate, isUuid, optionalText, optionalUuid, sex, studentCode, text, uuid } from './validate.js';
 
 // RLS already stops everyone else; this gives them a clear 403.
 const admin = (handler) => async (db, request) => {
@@ -30,6 +30,15 @@ async function needRole(db, userId, role) {
   const rows = await many(db, 'select 1 from public.app_users() where id = $1 and role = $2', [userId, role]);
   if (!rows.length) throw new ApiError(400, 'wrong_role');
 }
+
+// What still hangs on a login account, of every year. Deleting the account would cut these
+// links without a word, so the page only deletes an account where all are 0.
+const accountLinks = (db, { params }) => one(db, `
+  select (select count(*)::int from public.students s where s.auth_user_id = u.id) as students,
+         (select count(*)::int from public.student_guardians g where g.parent_user_id = u.id) as children,
+         (select count(*)::int from public.classes c where c.homeroom_teacher_id = u.id
+            or exists (select 1 from public.class_teachers ct where ct.class_id = c.id and ct.teacher_id = u.id)) as classes
+  from public.app_users() u where u.id = $1`, [params.id]);
 
 // --- Everyone ---------------------------------------------------------------
 
@@ -115,8 +124,10 @@ function readYear(body) {
     terms: [],
   };
   if (year.end <= year.start) throw new ApiError(400, 'date_order');
+  const terms = body.terms ?? [];
+  if (!Array.isArray(terms)) throw new ApiError(400, 'invalid');
   for (const semester of [1, 2]) {
-    const term = (body.terms ?? []).find((t) => t?.semester === semester);
+    const term = terms.find((t) => t?.semester === semester);
     if (!term || (!term.start_date && !term.end_date)) continue;
     const start = date(term.start_date);
     const end = date(term.end_date);
@@ -287,8 +298,7 @@ const homeroomClasses = (db) => many(db,
 
 // The database checks who may do this, and leaves the code and the account alone.
 async function saveClassStudent(db, { params, body }) {
-  const birth = body.birth_date ? date(body.birth_date) : null;
-  if (birth && birth > new Date().toISOString().slice(0, 10)) throw new ApiError(400, 'bad_date');
+  const birth = birthDate(body.birth_date);
   const saved = await one(db, 'select public.save_class_student($1, $2, $3, $4, $5, $6, $7) as id', [params.id, params.student ?? null,
     params.student ? null : studentCode(body.student_code), text(body.full_name_km), optionalText(body.full_name_en), sex(body.sex), birth]);
   await saveDetails(db, saved.id, body.details);
@@ -314,8 +324,7 @@ const yearStudents = (db, { params }) => many(db,
    order by s.student_code`, [params.id]);
 
 async function readStudent(db, body) {
-  const birth = body.birth_date ? date(body.birth_date) : null;
-  if (birth && birth > new Date().toISOString().slice(0, 10)) throw new ApiError(400, 'bad_date');
+  const birth = birthDate(body.birth_date);
   const account = optionalUuid(body.auth_user_id);
   await needRole(db, account, 'student');
   return [studentCode(body.student_code), text(body.full_name_km), optionalText(body.full_name_en),
@@ -324,7 +333,10 @@ async function readStudent(db, body) {
 
 // Puts the student in one class for that year, or in none.
 async function setStudentClass(db, studentId, yearId, classId) {
-  if (!yearId) return;
+  if (!yearId) {
+    if (classId) throw new ApiError(400, 'missing'); // a class needs its year
+    return;
+  }
   await db.query(
     `update public.enrollments set status = 'left', end_date = greatest(current_date, start_date)
      where student_id = $1 and academic_year_id = $2 and status = 'active' and class_id is distinct from $3::uuid`,
@@ -395,6 +407,7 @@ const ROUTES = [
   ['GET', '/classes/:id/subjects', admin(classSubjects)],
   ['PUT', '/classes/:id/teachers', admin(setClassTeacher)],
   ['PUT', '/teachers/:id/stages', admin(setTeacherStages)],
+  ['GET', '/accounts/:id/links', admin(accountLinks)],
   ['GET', '/homeroom/classes', homeroomClasses],
   ['POST', '/classes/:id/students', saveClassStudent],
   ['PUT', '/classes/:id/students/:student', saveClassStudent],

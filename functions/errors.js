@@ -18,6 +18,10 @@ const DB_ERRORS = {
   '22P02': [400, 'invalid'],
   22007: [400, 'invalid'],
   22008: [400, 'invalid'],
+  // Text the database cannot keep (a hidden zero character), or a number that is too big.
+  22021: [400, 'invalid'],
+  '22P05': [400, 'invalid'],
+  22003: [400, 'invalid'],
   42501: [403, 'forbidden'],
   // Raised by the score rules in the database.
   SC001: [400, 'bad_score'],

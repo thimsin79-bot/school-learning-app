@@ -178,7 +178,8 @@ function quizForm(panel) {
       { name: 'time_limit', label: t('time_limit'), type: 'number', check: whole(1, 300, 'err_bad_minutes'), hint: t('time_limit_hint'), attrs: { min: 1, max: 300 }, value: quiz?.time_limit ? String(quiz.time_limit) : '' },
       { type: 'group', name: 'chosen', label: t('choose_questions'), fields: list.flatMap((q) => [
         { name: `use_${q.id}`, label: `${short(q.prompt)} (${t(`type_${q.type}`)})`, type: 'checkbox', value: points.has(q.id) },
-        { name: `points_${q.id}`, label: t('points'), type: 'number', required: true, check: whole(1, 100, 'err_bad_points'), attrs: { min: 1, max: 100 }, value: String(points.get(q.id) ?? 1) },
+        { name: `points_${q.id}`, label: t('points'), type: 'number', checkEmpty: true, // asked only for a chosen question
+          check: (v, all) => (all?.[`use_${q.id}`] !== 'on' ? null : v ? whole(1, 100, 'err_bad_points')(v) : 'err_required'), attrs: { min: 1, max: 100 }, value: String(points.get(q.id) ?? 1) },
       ]) },
       { name: 'published', label: t('publish_quiz'), type: 'checkbox', value: quiz?.status === 'published' },
     ],

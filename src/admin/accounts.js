@@ -1,8 +1,8 @@
-// Login accounts: list, create and set a new password. Neon Auth checks on its server that the
+// Login accounts: list, create, rename, delete and set a new password. Neon Auth checks on its server that the
 // caller is an admin, so this form gives no extra power to anyone else.
-import { createAccount, resetPassword } from '../auth.js';
-import { api } from '../api.js';
-import { app, button, byId, counted, form, nameOf, loginName, pick, readStages, register, save, select, stageFields, stageNames, t } from './ui.js';
+import { createAccount, deleteAccount, renameAccount, resetPassword } from '../auth.js';
+import { api, apiGet } from '../api.js';
+import { app, button, byId, counted, form, nameOf, loginName, pick, readStages, register, remove, save, select, stageFields, stageNames, t } from './ui.js';
 
 export const wide = 'form';
 const MIN_PASSWORD = 10;
@@ -12,7 +12,7 @@ let filter = '';
 let search = '';
 let resetId = null; // the account that gets a new password
 let newRole = ''; // chosen in the new account form when it opens
-let stagesId = null; // the teacher whose stages are open
+let editId = null; // the account that is open
 
 const usernameError = (v) => (v.length >= 3 && v.length <= 30 && USERNAME.test(v.toLowerCase()) ? null : 'err_bad_username');
 const passwordError = (v, all, input) => (input.value.length >= MIN_PASSWORD && input.value.length <= 128 ? null : 'err_bad_password');
@@ -21,7 +21,7 @@ const passwordError = (v, all, input) => (input.value.length >= MIN_PASSWORD && 
 let isAsked = false;
 export function newTeacher() {
   resetId = null;
-  stagesId = null;
+  editId = null;
   newRole = 'teacher';
   isAsked = true;
 }
@@ -37,6 +37,38 @@ function linkOf(u) {
   return u.students.map(one).join('; ') || t('no_linked_student');
 }
 
+// Neon Auth says "refused" where the API says "forbidden".
+async function asAdmin(action) {
+  try {
+    return await action();
+  } catch (err) {
+    throw err.code === 'refused' ? Object.assign(err, { code: 'forbidden' }) : err;
+  }
+}
+
+function editForm(panel, u) {
+  const isTeacher = u.role === 'teacher';
+  panel.append(form({
+    key: `account-edit:${u.id}`,
+    title: `${t('edit_account')}: ${loginName(u.email)}`,
+    fields: [
+      { name: 'name', label: t('create_name'), required: true, value: u.name, hint: t('edit_account_hint') },
+      isTeacher && stageFields(u.stage_ids),
+    ],
+    onSubmit: (v) => save(async () => {
+      if (isTeacher) await api('PUT', `/teachers/${u.id}/stages`, { stage_ids: readStages(v) });
+      if (v.name !== u.name) await asAdmin(() => renameAccount(u.id, v.name));
+    }),
+  }));
+  if (u.id === app.user.id) return; // nobody locks themselves out
+  panel.append(button('delete_account', () => remove(`${t('delete_account')}: ${u.name} (${loginName(u.email)})? ${t(isTeacher ? 'delete_teacher_hint' : 'delete_account_hint')}`, async () => {
+    const links = await apiGet(`/accounts/${u.id}/links`);
+    if (Object.values(links).some(Boolean)) throw Object.assign(new Error('still linked'), { code: 'account_linked' });
+    await asAdmin(() => deleteAccount(u.id));
+    editId = null;
+  }), 'danger'));
+}
+
 export function render(left, panel) {
   const users = app.setup.users.filter((u) => !filter || u.role === filter);
   left.append(...register({
@@ -44,22 +76,17 @@ export function render(left, panel) {
     unit: counted('account'),
     empty: t('no_match'),
     search: { value: search, onChange: (value) => { search = value; } },
-    tools: [button('create_title', () => pick(() => { resetId = null; stagesId = null; })), select({ 'aria-label': t('create_role'), onchange: (e) => { filter = e.target.value; app.redraw(); } },
+    tools: [button('create_title', () => pick(() => { resetId = null; editId = null; })), select({ 'aria-label': t('create_role'), onchange: (e) => { filter = e.target.value; app.redraw(); } },
       [['', t('all_roles')], ...ROLES.map((r) => [r, t(`role_${r}`)])], filter)],
     items: users.map((u) => ({ title: u.name, note: [loginName(u.email), t(`role_${u.role}`), u.role === 'teacher' && (stageNames(u) || t('no_stage')), linkOf(u)].filter(Boolean).join(', '),
-      selected: u.id === resetId || u.id === stagesId,
-      onPick: u.role === 'teacher' ? () => pick(() => { stagesId = u.id; resetId = null; }) : null,
-      control: button('reset_password', () => pick(() => { resetId = u.id; stagesId = null; })) })),
+      selected: u.id === resetId || u.id === editId,
+      onPick: () => pick(() => { editId = u.id; resetId = null; }),
+      control: button('reset_password', () => pick(() => { resetId = u.id; editId = null; })) })),
   }).filter(Boolean));
 
-  const teacher = byId(app.setup.users, stagesId);
-  if (teacher) {
-    panel.append(form({
-      key: `stages:${teacher.id}`,
-      title: teacher.name,
-      fields: [stageFields(teacher.stage_ids)],
-      onSubmit: (v) => save(async () => { await api('PUT', `/teachers/${teacher.id}/stages`, { stage_ids: readStages(v) }); }),
-    }));
+  const opened = byId(app.setup.users, editId);
+  if (opened) {
+    editForm(panel, opened);
     return;
   }
 

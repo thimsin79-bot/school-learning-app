@@ -79,6 +79,20 @@ export async function resetPassword(userId, newPassword, isSelf) {
   if (!isSelf) await run(() => authClient.admin.revokeUserSessions({ userId }), 'sessions_open');
 }
 
+// Admin only (Neon Auth refuses anyone else). The user name and the role stay as they are.
+// Throws an Error with a code: 'refused' or 'network'.
+async function change(work) {
+  try {
+    const { error } = await work();
+    if (error) throw error;
+  } catch (e) {
+    throw Object.assign(new Error(e?.message || 'account change failed'), { code: isAuthApiError(e) || e?.status ? 'refused' : 'network' });
+  }
+}
+export const renameAccount = (userId, name) => change(() => authClient.admin.updateUser({ userId, data: { name } }));
+// Also signs the account out everywhere. Ask GET /accounts/:id/links first.
+export const deleteAccount = (userId) => change(() => authClient.admin.removeUser({ userId }));
+
 export async function endSession() {
   await authClient.signOut();
 }

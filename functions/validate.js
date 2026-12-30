@@ -22,9 +22,10 @@ export function uuid(value) {
 
 export const optionalUuid = (value) => (value == null || value === '' ? null : uuid(value));
 
-// A real calendar date written YYYY-MM-DD.
+// A real calendar date written YYYY-MM-DD, from 1900 to 2100 (0024 is a typing mistake).
 export function isDate(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  if (value < '1900-01-01' || value > '2100-12-31') return false;
   const date = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
@@ -32,6 +33,13 @@ export function isDate(value) {
 export function date(value) {
   if (!value) throw new ApiError(400, 'missing');
   if (!isDate(value)) throw new ApiError(400, 'bad_date');
+  return value;
+}
+
+// A date of birth may be left out, but it is never in the future.
+export function birthDate(value) {
+  if (value == null || value === '') return null;
+  if (date(value) > new Date().toISOString().slice(0, 10)) throw new ApiError(400, 'bad_date');
   return value;
 }
 
