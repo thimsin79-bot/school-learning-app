@@ -2,7 +2,7 @@
   "outputDirectory": ".",
   "cleanUrls": false,
   "redirects": [
-    { "source": "/:path*", "missing": [{ "type": "host", "value": "school-learning-app-ten.vercel.app" }], "destination": "https://school-learning-app-ten.vercel.app/:path*", "permanent": false },
+    { "source": "/(.*)", "missing": [{ "type": "host", "value": "school-learning-app-ten.vercel.app" }], "destination": "https://school-learning-app-ten.vercel.app/$1", "permanent": false },
     { "source": "/", "destination": "/public/index.html", "permanent": false }
   ]
 }
