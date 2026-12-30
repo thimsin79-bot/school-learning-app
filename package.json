@@ -6,7 +6,7 @@
     "dev": "node scripts/dev-server.mjs",
     "backup": "node scripts/backup.mjs",
     "vendor": "node scripts/build-vendor.mjs",
-    "test": "node --test tests/data.test.mjs tests/admin.test.mjs tests/lessons.test.mjs tests/scores.test.mjs tests/averages.test.mjs tests/results.test.mjs tests/rights.test.mjs tests/attendance.test.mjs tests/reports.test.mjs tests/details.test.mjs tests/quizzes.test.mjs tests/assignments.test.mjs tests/timetable.test.mjs tests/settings.test.mjs tests/teachers.test.mjs tests/backup.test.mjs"
+    "test": "node --test tests/data.test.mjs tests/admin.test.mjs tests/lessons.test.mjs tests/scores.test.mjs tests/averages.test.mjs tests/results.test.mjs tests/rights.test.mjs tests/attendance.test.mjs tests/reports.test.mjs tests/details.test.mjs tests/quizzes.test.mjs tests/assignments.test.mjs tests/timetable.test.mjs tests/settings.test.mjs tests/teachers.test.mjs tests/backup.test.mjs tests/dashboard.test.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.3.0",

@@ -10,7 +10,7 @@ const STATUSES = ['scored', 'absent', 'exempt'];
 const VERSION = `to_char(s.updated_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
 // This year's classes of the signed-in teacher, with the subjects they may see.
-const scoreClasses = (db) => many(db, `
+export const scoreClasses = (db) => many(db, `
   select c.id, c.name, c.level_id, c.track_id, l.name_km as level_km, l.name_en as level_en,
     t.code as track_code, t.name_km as track_km, t.name_en as track_en,
     st.code as stage_code, st.name_km as stage_km, st.name_en as stage_en, exists (select 1 from public.result_periods r where r.class_id = c.id and r.status = 'published')

@@ -3,7 +3,7 @@
 import { ASSIGNMENT_ROUTES } from './assignments.js';
 import { ATTENDANCE_ROUTES } from './attendance.js';
 import { classSubjects } from './class-subjects.js';
-import { dashboard } from './dashboard.js';
+import { dashboard, teacherDashboard } from './dashboard.js';
 import { many, one } from './db.js';
 import { ApiError } from './errors.js';
 import { LESSON_ROUTES } from './lessons.js';
@@ -378,6 +378,7 @@ const ROUTES = [
   ['GET', '/levels', levels],
   ['GET', '/setup', admin(setup)],
   ['GET', '/dashboard', admin(dashboard)],
+  ['GET', '/dashboard/teacher', teacherDashboard],
   ['POST', '/years', admin(createYear)],
   ['PUT', '/years/:id', admin(updateYear)],
   ['DELETE', '/years/:id', admin(deleteYear)],

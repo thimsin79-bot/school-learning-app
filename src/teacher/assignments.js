@@ -12,8 +12,8 @@ let mode = { type: 'new' }; // new; edit or work with an id; mark with an id and
 let loads = 0; // ignores answers for a choice the user has moved on from
 
 // Used by the main menu.
-export function showClass(id) {
-  choice = { klass: id };
+export function showClass(id, subject) {
+  choice = { klass: id, subject };
   mode = { type: 'new' };
 }
 
