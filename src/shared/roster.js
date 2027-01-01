@@ -54,55 +54,65 @@ function twoNames(name) {
 }
 const shortDate = (iso) => (iso ? `${iso.slice(8)}-${iso.slice(5, 7)}-${iso.slice(2, 4)}` : '');
 
+const isNames = (f) => f.name.endsWith('_name');
+const GROUPS = DETAIL_GROUPS.filter((g) => g.label);
+const LAST = DETAIL_GROUPS.filter((g) => !g.label).flatMap((g) => g.fields);
+
+// The two heading rows of the school's list: a group such as "Father" above its columns.
+// first: the headings before the groups, as [key, columns].
+function heading(first, withDetails = true) {
+  const single = ([key, colspan, kind]) => el('th', { rowspan: withDetails ? 2 : 1, colspan: colspan ?? 1, class: kind }, t(key));
+  const width = (f) => (isNames(f) ? 2 : 1);
+  return el('thead', {},
+    el('tr', {}, first.map(single), withDetails && [
+      ...GROUPS.map((g) => el('th', { class: 'group', colspan: g.fields.reduce((sum, f) => sum + width(f), 0) }, t(g.label))),
+      ...LAST.map((f) => single([f.label, 1, f.name]))]),
+    withDetails && el('tr', {}, GROUPS.flatMap((g) => g.fields.map((f) => el('th', { colspan: width(f) }, t(f.label))))));
+}
+const nameCells = (value) => twoNames(value).map((part) => el('td', { class: 'left' }, part));
+const sexOf = (s) => (s.sex ? t(s.sex === 'M' ? 'male_short' : 'female_short') : '');
+// The cells of the details, in the order of the headings.
+function detailCells(details, { date, phone = (value) => value }) {
+  return DETAILS.flatMap((f) => {
+    const value = details?.[f.name];
+    if (isNames(f)) return nameCells(value);
+    if (f.type === 'date') return el('td', { class: 'figures' }, date(value));
+    if (f.type === 'tel') return el('td', { class: 'figures' }, value ? phone(value) : '');
+    return el('td', { class: `left ${f.name}` }, value ?? '');
+  });
+}
+
 // The list on paper, in the columns of the school.
 export function rosterTable(students) {
-  const single = ([key, kind]) => el('th', { rowspan: 2, class: kind }, t(key));
-  const names = (value) => {
-    const [family, given] = twoNames(value);
-    return [el('td', { class: 'left' }, family), el('td', { class: 'left' }, given)];
-  };
-  const cell = (d, f) => (f.name.endsWith('_name') ? names(d[f.name])
-    : el('td', { class: f.type === 'date' || f.type === 'tel' ? 'figures' : `left ${f.name}` }, f.type === 'date' ? shortDate(d[f.name]) : d[f.name] ?? ''));
-  const width = (f) => (f.name.endsWith('_name') ? 2 : 1);
-  const groups = DETAIL_GROUPS.filter((g) => g.label);
   return el('table', { class: 'roster' },
-    el('thead', {},
-      el('tr', {}, single(['number']), single(['roster_code']), el('th', { rowspan: 2, colspan: 2 }, t('full_name')), single(['sex']), single(['birth_date']),
-        groups.map((g) => el('th', { colspan: g.fields.reduce((sum, f) => sum + width(f), 0) }, t(g.label))),
-        DETAIL_GROUPS.filter((g) => !g.label).flatMap((g) => g.fields).map((f) => single([f.label, f.name]))),
-      el('tr', {}, groups.flatMap((g) => g.fields.map((f) => el('th', { colspan: width(f) }, t(f.label)))))),
+    heading([['number'], ['roster_code'], ['full_name', 2], ['sex'], ['birth_date']]),
     el('tbody', {}, students.map((s, i) => el('tr', {},
-      el('td', {}, num(String(i + 1).padStart(2, '0'))), el('td', { class: 'figures' }, s.student_code), names(s.full_name_km),
-      el('td', {}, s.sex ? t(s.sex === 'M' ? 'male_short' : 'female_short') : ''), el('td', { class: 'figures' }, shortDate(s.birth_date)),
-      DETAILS.flatMap((f) => cell(s.details ?? {}, f))))));
+      el('td', {}, num(String(i + 1).padStart(2, '0'))), el('td', { class: 'figures' }, s.student_code), nameCells(s.full_name_km),
+      el('td', {}, sexOf(s)), el('td', { class: 'figures' }, shortDate(s.birth_date)),
+      detailCells(s.details, { date: shortDate })))));
 }
 
 // --- The table on screen --------------------------------------------------------
-// Everything about a student in one row, the phone near the name. The paper keeps the
-// columns of the school's own list, above.
-const COLUMNS = ['number', 'roster_code', 'full_name', 'sex', 'birth_date', 'class'];
-const FAMILY = ['guardian_phone', 'father', 'mother', 'birth_place', 'home_place', 'came_from', 'joined_on', 'left_on', 'remarks'];
-
-const two = (top, under) => [top && el('span', {}, top), under && el('small', {}, under)];
-const placeOf = (d, kind) => ['village', 'commune', 'district', 'province'].map((part) => d[`${kind}_${part}`]).filter(Boolean).join(' ');
-const dateOf = (iso) => (iso ? day(iso) : '');
+// The same columns as the paper, with the name in Latin letters and the class. The name is
+// one cell with a line in it: it opens the student and stays in view.
+const SCREEN = [['number'], ['roster_code'], ['full_name', 1, 'name'], ['name_latin'], ['sex'], ['birth_date'], ['class']];
+const SCREEN_CELLS = {
+  date: (iso) => (iso ? day(iso) : ''),
+  phone: (value) => el('a', { href: `tel:${value.split('/')[0].replace(/[^\d+]/g, '')}` }, value),
+};
 
 function studentRow(s, i, { withFamily, selected, onPick }) {
-  const d = s.details ?? {};
   const cell = (content, kind) => el('td', { class: kind }, content);
   return el('tr', { class: s.id === selected && 'selected' },
-    cell(num(i + 1), 'figures'),
+    cell(num(String(i + 1).padStart(2, '0')), 'number'),
     cell(s.student_code, 'figures'),
-    el('th', { scope: 'row' }, el('button', { type: 'button', class: 'pick', onclick: () => onPick(s) }, two(s.full_name_km, s.full_name_en))),
-    cell(s.sex ? t(s.sex === 'M' ? 'male' : 'female') : ''),
-    cell(dateOf(s.birth_date), 'figures'),
+    el('th', { scope: 'row', class: 'name' }, el('button', { type: 'button', class: 'pick', 'aria-label': s.full_name_km, onclick: () => onPick(s) },
+      twoNames(s.full_name_km).map((part) => el('span', {}, part)))),
+    cell(s.full_name_en, 'left'),
+    cell(sexOf(s)),
+    cell(SCREEN_CELLS.date(s.birth_date), 'figures'),
     cell(s.class_name ?? t('no_class')),
-    withFamily && [
-      cell(d.guardian_phone && el('a', { href: `tel:${d.guardian_phone.split('/')[0].replace(/[^\d+]/g, '')}` }, d.guardian_phone), 'figures'),
-      cell(two(d.father_name, d.father_job)), cell(two(d.mother_name, d.mother_job)),
-      cell(placeOf(d, 'birth'), 'place'), cell(placeOf(d, 'home'), 'place'),
-      cell(d.came_from), cell(dateOf(d.joined_on), 'figures'), cell(dateOf(d.left_on), 'figures'), cell(d.remarks, 'place'),
-    ].flat());
+    withFamily && detailCells(s.details, SCREEN_CELLS));
 }
 
 // students: with class_name. withFamily: false for a teacher who may not see the details.
@@ -125,7 +135,7 @@ export function drawStudents(left, { title, students, withFamily, selected, sear
     el('div', { class: 'tools' }, el('input', { type: 'search', 'aria-label': t('search'), placeholder: t('search'), value: search.value,
       oninput: (e) => { search.onChange(e.target.value); filter(e.target.value); } }), tools),
     el('div', { class: 'student-box', tabindex: 0, role: 'region', 'aria-label': title, hidden: !rows.length }, el('table', { class: 'students' },
-      el('thead', {}, el('tr', {}, [...COLUMNS, ...(withFamily ? FAMILY : [])].map((key) => el('th', { scope: 'col' }, t(key))))),
+      heading(SCREEN, withFamily),
       el('tbody', {}, rows))),
     none);
   filter(search.value);

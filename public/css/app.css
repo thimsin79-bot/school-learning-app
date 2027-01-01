@@ -445,20 +445,22 @@ form:has([name='role']):not(:has([name='role'][value='teacher']:checked)) .stage
 /* All students in one table. It scrolls inside its own box: the titles and the names stay in view. */
 .desk:has(.students) { max-width: none; }
 .student-box { max-height: max(20rem, calc(100vh - 11rem)); overflow: auto; border: 1px solid var(--rule); border-radius: 6px; }
-.students { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.875rem; line-height: 1.5; }
-.students :is(th, td) { padding: 0.3125rem 0.5rem; border-bottom: 1px solid var(--rule); background: var(--page); text-align: left; vertical-align: middle; font-weight: 400; }
-.students thead th { position: sticky; top: 0; z-index: 1; background: var(--field); color: var(--uniform); font-weight: 600; }
-.students :is(thead th:nth-child(3), tbody th) { position: sticky; left: 0; box-shadow: inset -1px 0 var(--rule); }
-.students thead th:nth-child(3) { z-index: 2; }
-.students .figures { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.students .place { min-width: 8.5rem; }
-.students :is(span, small) { display: block; }
-.students td > span { white-space: nowrap; }
-.students small { font-size: 0.8125rem; color: var(--ink-soft); }
+/* The layout of the school's list in the colours of the app. */
+.students { min-width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.875rem; line-height: 1.5; }
+.students :is(th, td) { padding: 0.25rem 0.5rem; border: solid var(--rule); border-width: 0 1px 1px 0; background: var(--page); text-align: center; vertical-align: middle; white-space: nowrap; font-weight: 400; }
+.students thead { position: sticky; top: 0; z-index: 2; }
+.students thead th { border-color: #5f7fb8; background: var(--uniform); color: var(--chalk-yellow); font-weight: 600; }
+.students thead .group { background: var(--uniform-deep); }
+.students .name { position: sticky; left: 0; z-index: 1; }
+.students tbody .name { padding: 0; border-right-color: var(--uniform); }
+.students .left { text-align: left; }
+.students td.number { background: #fff3cf; font-weight: 600; }
+.students .figures { font-variant-numeric: tabular-nums; }
+.students td.remarks { min-width: 16rem; white-space: normal; }
 .students tbody tr:hover > * { background: var(--field); }
-.students .pick { display: block; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--uniform); font: inherit; font-weight: 600; text-align: left; white-space: nowrap; cursor: pointer; }
-.students .pick span { text-decoration: underline; text-underline-offset: 0.25em; }
-.students .pick small { font-weight: 400; }
+.students .pick { display: grid; grid-template-columns: 4.5rem minmax(6rem, 1fr); align-items: stretch; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--uniform); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.students .pick span { display: flex; align-items: center; padding: 0.25rem 0.5rem; text-decoration: underline; text-underline-offset: 0.25em; }
+.students .pick span + span { border-left: 1px solid var(--rule); }
 .students a { color: var(--uniform); }
 
 /* The student list on paper. Colours of the school's file. */
