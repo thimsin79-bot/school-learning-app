@@ -143,7 +143,7 @@ export async function print(kind, list, only) {
 }
 
 // --- Follow-up book -------------------------------------------------------------
-// In the layout of the school: two months on a landscape sheet, each score written
+// In the layout of the school: one month on each portrait sheet, each score written
 // under its word. Months without scores stay empty, to fill in by hand.
 
 // The bands of the grading rules, each [word, from, to].
@@ -181,7 +181,8 @@ function bookMonth({ month, term_id: term, report }, data, s) {
     const word = wordOf(words, Number(report.onTen(s, x).toFixed(2)));
     return words.map(([key]) => el('td', { class: key === word && key === 'weak' ? 'low' : null }, key === word ? num(score.score.toFixed(2)) : ''));
   };
-  return el('div', { class: 'month' },
+  return el('section', { class: 'paper book month' },
+    el('p', { class: 'owner' }, `${t('full_name')}${colon()} `, el('b', {}, nameOf(s)), `  ${t('student_code')}${colon()} ${s.student_code}  ${t('class')}${colon()} ${report.class_name}  ${t('year')} ${num(report.year_name)}`),
     el('h1', {}, `${t('month_study_results')} ${t(`month_${month}`)}`, !locked && report.subjects.some((x) => report.scoreOf(s, x)) && el('small', {}, ` (${t('draft_paper')})`)),
     el('table', { style: `--rows: ${report.subjects.length}` },
       el('thead', {}, el('tr', {}, el('th', { rowspan: 2, class: 'subject' }, t('subject')), el('th', { colspan: 4 }, t('grade_word')), el('th', { rowspan: 2, class: 'help' }, t('to_strengthen'))),
@@ -197,12 +198,7 @@ function bookMonth({ month, term_id: term, report }, data, s) {
 
 export async function printBook(klass, period, data, only) {
   const months = await Promise.all(bookMonths(klass, period).map(async (m) => ({ ...m, report: await fetchReport(klass, m) })));
-  const pages = only.flatMap((s) => Array.from({ length: Math.ceil(months.length / 2) }, (_, i) => {
-    const { report } = months[i * 2];
-    return el('section', { class: 'paper list book' },
-      el('p', { class: 'owner' }, `${t('full_name')}${colon()} `, el('b', {}, nameOf(s)), `  ${t('student_code')}${colon()} ${s.student_code}  ${t('class')}${colon()} ${report.class_name}  ${t('year')} ${num(report.year_name)}`),
-      el('div', { class: 'two' }, months.slice(i * 2, i * 2 + 2).map((m) => bookMonth(m, data, s))));
-  }));
+  const pages = only.flatMap((s) => months.map((m) => bookMonth(m, data, s)));
   await toPaper(pages, `${t('follow_up_book')} ${klass.name}${only.length === 1 ? ` ${only[0].student_code}` : ''}`);
 }
 

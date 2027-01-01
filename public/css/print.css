@@ -64,11 +64,10 @@
   #print .week-paper :is(th, td) { height: 12mm; }
   #print .week-paper small { display: block; font-size: 8.5pt; }
 
-  /* Follow-up book: two months beside each other, in the blue of the school's own sheet */
+  /* Follow-up book and record book: the blue of the school's own sheets */
   #print .book { font-size: 9pt; line-height: 1.5; color: #1414b8; }
   #print .book .owner { font-size: 8.5pt; white-space: pre-wrap; }
   #print .book .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12mm; }
-  #print .book .month { min-width: 0; }
   #print .book h1 { font-size: 11pt; font-weight: 400; line-height: 1.9; color: inherit; }
   #print .book h1 small { font: 600 8pt 'Noto Sans Khmer', sans-serif; color: #b3261e; }
   #print .book table { table-layout: fixed; margin-top: 0; }
@@ -85,6 +84,20 @@
   #print .book .date { width: 50mm; }
   #print .book .seen { display: grid; grid-template-columns: 1fr 1.5fr 1fr; margin-top: 1.5mm; text-align: center; }
   #print .book .seen strong { display: block; font-family: 'Moul', 'Noto Sans Khmer', sans-serif; font-weight: 400; }
+
+  /* Follow-up book: one month fills one A4 sheet */
+  #print .month { display: flex; flex-direction: column; height: 272mm; font-size: 12pt; line-height: 1.7; }
+  #print .month .owner { font-size: 11.5pt; text-align: center; }
+  #print .month h1 { margin: 3mm 0 4mm; font-size: 17pt; }
+  #print .month h1 small { font-size: 10pt; }
+  #print .month :is(th, td) { padding-inline: 2mm; }
+  #print .month table { width: calc(100% - 1px); } /* or its right line is cut */
+  #print .month thead th { padding-block: 1.5mm; }
+  #print .month th small { font-size: 9pt; }
+  #print .month tbody tr { height: min(24mm, calc(136mm / var(--rows))); }
+  #print .month .line { gap: 2mm; margin-top: 3.5mm; }
+  #print .month .date { width: 84mm; }
+  #print .month .seen { margin-top: 6mm; }
 
   /* Student record book: one sheet, scores on the left and decisions on the right */
   #print .record .frame-box { display: flex; flex-direction: column; height: 178mm; margin-top: 1.5mm; border: 1.6px solid #1414b8; }
