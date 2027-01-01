@@ -105,3 +105,52 @@ test('ranks: equal averages share a place; the same after locking; then a reason
   await status('published');
   assert.equal((await places(MATH_T)).length, 3, 'a teacher of the class sees the published ranking');
 });
+
+test('semester and year: each subject and the average follow the same steps; kindergarten too', async () => {
+  const table = (who, ...where) => call(who, 'GET', ['', 'classes', CK, 'month-scores', ...where].join('/'));
+  const fill = async (score, ...where) => call(HOMEROOM, 'PUT', ['', 'classes', CK, 'month-scores', ...where].join('/'),
+    { scores: (await table(HOMEROOM, ...where)).subjects.map((x) => mark(S_K, x.id, score)) });
+  const line = async (...where) => {
+    const { kind, results: [r], subject_results: own } = await table(HOMEROOM, ...where);
+    return [kind, r.average, r.grade, r.rank, [...new Set(own.map((x) => `${x.points} ${x.grade} ${x.pass}`))]];
+  };
+  // BUILD-APP.md section 6: months 7 and 8 give 7.50; exam 8.50 gives 8.00; with 7.00 the year is 7.50.
+  await fill(7, T1, 2);
+  await fill(8, T1, 3);
+  assert.deepEqual(await line(T1, 3), ['month', '8.00', 'B', 1, ['8 B true']]);
+  assert.deepEqual(await line(T1), ['semester', null, null, null, []], 'nothing before the exam');
+  await fill(8.5, T1);
+  assert.deepEqual(await line(T1), ['semester', '8.00', 'B', 1, ['8 B true']]);
+  const parts = (await table(HOMEROOM, T1)).parts.map((p) => `${p.kind} ${p.month ?? ''} ${p.average}`).sort();
+  assert.deepEqual(parts, ['exam  8.50', 'month 2 7.00', 'month 3 8.00', 'monthly  7.50']);
+  assert.equal((await line())[1], null, 'no year without semester 2');
+  await fill(7, T2, 8);
+  await fill(7, T2);
+  assert.deepEqual(await line(), ['year', '7.50', 'C', 1, ['7.5 C true']]);
+  const year = await table(ADMIN);
+  assert.deepEqual([year.scores, year.subjects.some((s) => s.can_edit), year.results[0].pass, year.parts.length], [[], false, true, 2]);
+  await refuses(call(ADMIN, 'PUT', `/classes/${CK}/month-scores/${T1}`, { scores: [mark(S_K, ids.math, 5)] }), 'no_scores');
+  for (const who of [PARENT, KID]) await refuses(table(who), 'forbidden', 'not_found');
+  await refuses(table(ADMIN, T_OLD), 'not_found');
+});
+
+test('a subject teacher gets the semester result of the own subject only', async () => {
+  const mine = await call(MATH_T, 'GET', `/classes/${C7}/month-scores/${T1}`);
+  assert.deepEqual([mine.subjects.length, mine.results, mine.parts], [1, null, []]);
+});
+
+test('exempt and absent: left out, or counted as 0 as the year says', async () => {
+  const subject = (await read(ADMIN, 8, CK, T2)).subjects[0].id;
+  const where = `/classes/${CK}/month-scores/${T2}/8`;
+  const own = async () => (await call(ADMIN, 'GET', where)).subject_results.find((x) => x.subject_id === subject)?.points ?? null;
+  const set = async (status) => {
+    const { seen } = (await call(ADMIN, 'GET', where)).scores.find((s) => s.subject_id === subject);
+    await call(ADMIN, 'PUT', where, { scores: [mark(S_K, subject, null, { status, seen })] });
+  };
+  await set('exempt');
+  assert.equal(await own(), null);
+  await set('absent');
+  assert.equal(await own(), 0);
+  // The average of the class agrees: 4 subjects with 7 and one 0.
+  assert.equal((await call(ADMIN, 'GET', where)).results[0].average, '5.60');
+});

@@ -54,7 +54,7 @@ function classTable() {
         el('th', { scope: 'row' }, c.students && year.in_year
           ? el('a', { href: '#attendance', onclick: () => attendance.showClass(c.id) }, c.name) : c.name),
         el('td', {}, levelOfRow(c)), el('td', {}, num(c.students)), el('td', {}, isTaken(c)),
-        year.test_month && el('td', {}, c.has_scores ? num(c.subjects_done) : '–'),
+        year.test_month && el('td', {}, num(c.subjects_done)),
         el('td', {}, t(c.has_homeroom ? 'has_one' : 'missing_one'))))))));
 }
 

@@ -38,6 +38,7 @@
   #print .list .end { font-weight: 600; }
   #print .list .load th { padding: 0.3mm; background: #fff; font-weight: 400; }
   #print .word { font-size: 8pt; }
+  #print .grade-mark { margin-left: 1mm; font-size: 8pt; font-weight: 700; }
 
   /* Student list: 23 columns on one landscape page */
   #print .students { font-size: 6.5pt; line-height: 1.45; }

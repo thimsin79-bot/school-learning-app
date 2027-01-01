@@ -43,10 +43,8 @@ export function render(left, panel) {
   const rows = hours.filter((h) => h.level_id === level_id && h.track_id === track_id);
   const setHours = (subject_id, hours_per_week, max_score) => api('PUT', `/years/${app.yearId}/hours`,
     { level_id, track_id, subject_id, hours_per_week, max_score });
-  // Kindergarten has no number scores yet.
-  const scored = !byId(app.setup.levels, level_id).code.startsWith('K');
-  const maxField = (value) => scored && { name: 'max_score', label: t('max_score'), type: 'number', required: true,
-    check: whole(1, 999, 'err_bad_max'), attrs: { min: 1, max: 999, step: 1 }, hint: t('max_score_hint'), value: String(value) };
+  const maxField = (value) => ({ name: 'max_score', label: t('max_score'), type: 'number', required: true,
+    check: whole(1, 999, 'err_bad_max'), attrs: { min: 1, max: 999, step: 1 }, hint: t('max_score_hint'), value: String(value) });
   const total = rows.reduce((sum, h) => sum + h.hours_per_week, 0);
 
   left.append(el('nav', { class: 'pages', 'aria-label': t('subjects') }, all.map((g) => el('button', {
@@ -67,7 +65,7 @@ export function render(left, panel) {
       const subject = byId(app.setup.subjects, h.subject_id);
       return {
         title: nameOf(subject),
-        note: [subject.code, scored && `${t('max_score')} ${num(h.max_score)}`, h.is_school_extra && t('school_extra')].filter(Boolean).join(', '),
+        note: [subject.code, `${t('max_score')} ${num(h.max_score)}`, h.is_school_extra && t('school_extra')].filter(Boolean).join(', '),
         selected: mode.id === subject.id,
         onPick: () => pick(() => { mode = { type: 'edit', id: subject.id }; }),
         control: el('input', {
@@ -100,7 +98,7 @@ export function render(left, panel) {
       serverErrors: { score_locked: ['max_score'], bad_max: ['max_score'] },
       onSubmit: (v) => save(async () => {
         // The maximum first: it is the part that may be refused.
-        if (here && scored && Number(v.max_score) !== here.max_score) await setHours(subject.id, here.hours_per_week, Number(v.max_score));
+        if (here && Number(v.max_score) !== here.max_score) await setHours(subject.id, here.hours_per_week, Number(v.max_score));
         await api('PUT', `/subjects/${subject.id}`, { name_km: v.name_km, name_en: v.name_en });
       }),
     }));
@@ -138,7 +136,7 @@ export function render(left, panel) {
         maxField(10),
       ],
       onSubmit: (v) => save(async () => {
-        await setHours(v.subject_id, Number(v.hours), scored ? Number(v.max_score) : undefined);
+        await setHours(v.subject_id, Number(v.hours), Number(v.max_score));
         mode = { type: 'add' };
       }),
     }));

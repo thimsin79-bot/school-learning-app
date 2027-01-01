@@ -28,7 +28,7 @@ export async function loadMenu() {
   return () => { classes = all; current = found; };
 }
 
-function levelRow({ value, label, level }) {
+function levelRow({ value, label }) {
   const own = classes.filter((c) => `${c.level_id}|${c.track_id}` === value);
   const first = (list) => own.find((c) => byId(list, c.id))?.id;
   const thisYear = byId(app.setup.years, app.yearId).is_current;
@@ -48,9 +48,8 @@ function levelRow({ value, label, level }) {
       { page: 'quizzes', open: () => quizzes.showLevel(value) },
       { page: 'assignments', open: withClass(assignments, thisYear && own[0]?.id) },
       { page: 'attendance', open: withClass(attendance, thisYear && own[0]?.id) },
-      // Kindergarten has no number scores yet.
-      ...(level.code.startsWith('K') ? [] : [{ page: 'month_scores', open: withClass(monthScores, first(current.filter((c) => c.subjects.length))) },
-        { page: 'scores', open: withClass(scores, first(current.filter((c) => c.subjects.length))) }]),
+      { page: 'month_scores', open: withClass(monthScores, first(current.filter((c) => c.subjects.length))) },
+      { page: 'scores', open: withClass(scores, first(current.filter((c) => c.subjects.length))) },
       { page: 'results', open: withClass(results, first(current.filter((c) => c.has_results))) },
       { page: 'promotion', open: own.length > 0 && (() => promotion.showLevel(value)) },
     ],

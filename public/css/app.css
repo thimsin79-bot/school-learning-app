@@ -866,3 +866,4 @@ form:has([name='role']):not(:has([name='role'][value='teacher']:checked)) .stage
 @media (max-width: 40rem) {
   .month-grid :is(th, td):first-child { min-width: 8rem; max-width: 9rem; overflow-wrap: anywhere; }
 }
+.grade-mark { margin-left: 0.375rem; font-weight: 600; }

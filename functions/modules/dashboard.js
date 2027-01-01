@@ -20,7 +20,7 @@ async function dashboard(db) {
   if (!year) return { year: null };
   const classes = await many(db, `
     select c.id, c.name, c.level_id, c.track_id, l.name_km as level_km, l.name_en as level_en,
-           tr.code as track_code, tr.name_km as track_km, tr.name_en as track_en, st.code <> 'KINDERGARTEN' as has_scores,
+           tr.code as track_code, tr.name_km as track_km, tr.name_en as track_en,
            c.homeroom_teacher_id is not null as has_homeroom, n.students, n.girls, a.*,
            coalesce(cardinality(ts.weekdays), 0) > 0 as has_days,
            coalesce(extract(isodow from public.school_today())::int = any (ts.weekdays), false) as is_school_day,

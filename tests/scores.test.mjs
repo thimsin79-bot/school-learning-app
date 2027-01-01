@@ -62,7 +62,7 @@ test('choices: own subjects to edit; homeroom edits all subjects of the class', 
   const homeroom = await list(HOMEROOM);
   const seven = homeroom.find((c) => c.name === '7A');
   assert.ok(seven.subjects.length > 8 && seven.subjects.every((s) => s.can_edit));
-  assert.deepEqual(homeroom.find((c) => c.name === 'K1A').subjects, [], 'no number scores in kindergarten');
+  assert.equal(homeroom.find((c) => c.name === 'K1A').subjects.length, 5, 'kindergarten has number scores too');
   assert.deepEqual([seven.level_en, seven.track_code, seven.stage_code], ['Grade 7', 'COMMON', 'LOWER_SEC'], 'the menu groups classes by level');
   assert.deepEqual([await list(PARENT), await list(KID)], [[], []]);
 });
@@ -151,8 +151,10 @@ test('clearing a score makes it empty; history keeps every change', async () => 
 
 test('kindergarten and past years', async () => {
   const [{ id: khm }] = (await db.query(`select id from subjects where code = 'KHM'`)).rows;
-  await refuses(sheet(HOMEROOM, khm, T1, CK), 'no_scores');
-  await refuses(sql(ADMIN, 'insert into assessments (class_id, subject_id, term_id) values ($1, $2, $3)', [CK, khm, T1]), 'no_scores');
+  const [kid] = (await sheet(HOMEROOM, khm, T1, CK)).rows;
+  await call(HOMEROOM, 'PUT', path(khm, T1, CK), { scores: [{ student_id: kid.id, score: 8, seen: null }] });
+  assert.equal((await sheet(HOMEROOM, khm, T1, CK)).rows[0].score, 8);
+  await refuses(sheet(HOMEROOM, ids.math, T1, CK), 'no_scores'); // not a subject of this level
   assert.equal((await sheet(MATH_T, ids.math, T_OLD, C_OLD)).can_edit, false, 'last year is read only');
   await refuses(call(MATH_T, 'PUT', path(ids.math, T_OLD, C_OLD), { scores: [{ student_id: S1, score: 5 }] }), 'forbidden');
   await refuses(sheet(MATH_T, ids.math, T_OLD, C7), 'not_found');

@@ -739,7 +739,7 @@
   "err_wrong_level": "That class is not the next level or the same level.",
   "err_already_placed": "This student already has a class in the new year. Please open the page again.",
   "err_nothing_decided": "Choose at least one student.",
-  "month_scores": "Monthly scores",
+  "month_scores": "Score tables",
   "enter_scores": "Enter scores",
   "score_report": "Score report",
   "class_ranking": "Ranking",
@@ -749,6 +749,13 @@
   "ranking_missing": "There is no ranking yet, because some scores are not entered. Scores still missing:",
   "ranking_hint": "Ordered by average, highest first. Equal averages share the same rank.",
   "print_ranking": "Ranking PDF",
-  "no_months_year": "No month has a test yet. An admin chooses the months on the School years page.",
-  "month": "Month"
+  "month": "Month",
+  "subject_grades": "Grades by subject",
+  "students_graded": "Students with all scores",
+  "year_no_entry": "The scores of the year are calculated from both semesters. There is nothing to enter. Choose a month or a semester exam.",
+  "semester_subject_hint": "Subject score = (average of the months + semester exam) ÷ 2. Shown once all scores are there.",
+  "year_subject_hint": "Subject score = (semester 1 + semester 2) ÷ 2. Shown once all scores are there.",
+  "ranking_none": "There is no ranking for this period yet.",
+  "subject_grades_hint": "How many students have each grade. The grades use the marks on the Settings page.",
+  "print_subject_grades": "Grades by subject PDF"
 }

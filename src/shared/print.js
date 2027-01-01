@@ -70,9 +70,12 @@ const draftMark = (status) => status === 'draft' && el('p', { class: 'draft' }, 
 // Points of 20 and points of 10 cannot simply be added.
 const totalHint = (report) => report.scores.length > 0 && report.subjects.some((s) => s.max_score !== 10) && el('p', { class: 'small' }, t('total_hint'));
 
-// One landscape list for the class, in the layout the school uses.
-function listPage({ period, status, students, parts, ends }, report) {
+// One landscape list for the class, in the layout the school uses. subjectCell(student, subject)
+// replaces the scores of a monthly test, and gives a semester or year its subjects.
+function listPage({ period, status, students, parts, ends, subjectCell }, report) {
   const isMonth = period.kind === 'month';
+  const draw = subjectCell ? (s, x) => el('td', {}, subjectCell(s, x)) : report.cell;
+  const hasSubjects = isMonth || subjectCell;
   const groups = loads(report.subjects);
   const side = (label) => el('th', { class: 'upright' }, el('span', {}, label));
   return el('section', { class: 'paper list' },
@@ -82,14 +85,16 @@ function listPage({ period, status, students, parts, ends }, report) {
     el('p', { class: 'center' }, `${levelOf(report)}, ${t('year')} ${num(report.year_name)}`, report.teacher_name && `, ${t('homeroom')} ${report.teacher_name}`),
     el('table', {},
       el('thead', {}, el('tr', {}, el('th', {}, t('number')), side(t('student_code')), el('th', { class: 'name' }, t('full_name')), side(t('sex')),
-        isMonth ? [...report.subjects.map((s) => side(subjectName(s))), side(t('total_score'))] : parts.map(([label]) => side(label)),
+        hasSubjects && report.subjects.map((s) => side(isMonth ? subjectName(s) : nameOf(s))),
+        isMonth ? side(t('total_score')) : parts.map(([label]) => side(label)),
         ends.map(([label]) => side(label)), side(t('days_absent')), el('th', { class: 'other' }, t('other'))),
-      isMonth && el('tr', { class: 'load' }, el('th', { colspan: 4, class: 'name' }, t('load')),
-        groups.map((g) => el('th', { colspan: g.subjects.length }, num(g.hours))), el('th', {}, hoursOf(groups)), el('th', { colspan: ends.length + 2 }))),
+      hasSubjects && el('tr', { class: 'load' }, el('th', { colspan: 4, class: 'name' }, t('load')),
+        groups.map((g) => el('th', { colspan: g.subjects.length }, num(g.hours))), isMonth && el('th', {}, hoursOf(groups)), el('th', { colspan: (isMonth ? 0 : parts.length) + ends.length + 2 }))),
       el('tbody', {}, students.map((s, i) => el('tr', {},
         el('td', {}, num(i + 1)), el('td', {}, s.student_code), el('td', { class: 'name' }, nameOf(s)), el('td', {}, sexOf(report.more(s))),
-        isMonth ? [...report.subjects.map((x) => report.cell(s, x)), el('td', {}, report.total(s))] : parts.map(([, draw]) => el('td', {}, draw(s))),
-        ends.map(([, draw]) => el('td', { class: 'end' }, draw(s))),
+        hasSubjects && report.subjects.map((x) => draw(s, x)),
+        isMonth ? el('td', {}, report.total(s)) : parts.map(([, show]) => el('td', {}, show(s))),
+        ends.map(([, show]) => el('td', { class: 'end' }, show(s))),
         el('td', {}, num(report.days(s).absent + report.days(s).permission)), el('td', {}))))),
     isMonth && totalHint(report));
 }
@@ -142,18 +147,17 @@ export async function print(kind, list, only) {
   await toPaper(pages, `${t(kind === 'list' ? 'score_list' : 'report_card')} ${report.class_name} ${list.period.label}${who}`);
 }
 
-// The places of a class in one monthly test, on a portrait page. rows: students in the
-// order of their rank, each with { result, total }.
-export const printRanking = (klass, period, status, rows) => toPaper(() => [el('section', { class: 'paper places' },
+// A plain table of a class for one period, on a portrait page. heads: [label, isName];
+// rows: lists of cells.
+export const printTable = (title, klass, period, status, heads, rows) => toPaper(() => [el('section', { class: 'paper places' },
   letterhead(),
-  el('h1', {}, `${t('class_ranking')} ${period.label}`),
+  el('h1', {}, `${title} ${period.label}`),
   el('p', { class: 'center' }, `${t('class')} ${klass.name}, ${t('year')} ${num(klass.year_name)}`),
   draftMark(status),
   el('table', {},
-    el('thead', {}, el('tr', {}, ['rank', 'student_code', 'full_name', 'sex', 'total_score', 'month_average', 'grade'].map((k) => el('th', { class: k === 'full_name' ? 'name' : null }, t(k))))),
-    el('tbody', {}, rows.map((s) => el('tr', {}, el('td', {}, s.result?.rank ? num(s.result.rank) : '–'), el('td', {}, s.student_code), el('td', { class: 'name' }, nameOf(s)),
-      el('td', {}, sexOf(s)), el('td', {}, s.total === null ? '–' : num(s.total)), el('td', {}, s.result?.average ? num(s.result.average) : '–'), el('td', {}, s.result?.grade ?? '–'))))))],
-`${t('class_ranking')} ${klass.name} ${period.label}`);
+    el('thead', {}, el('tr', {}, heads.map(([label, isName]) => el('th', { class: isName ? 'name' : null }, label)))),
+    el('tbody', {}, rows.map((cells) => el('tr', {}, cells.map((cell, i) => el('td', { class: heads[i][1] ? 'name' : null }, cell)))))))],
+`${title} ${klass.name} ${period.label}`);
 
 // --- Follow-up book -------------------------------------------------------------
 // In the layout of the school: one month on each portrait sheet, each score written

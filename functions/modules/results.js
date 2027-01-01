@@ -10,7 +10,7 @@ const LINE = 'x.student_id, round(x.average, 2)::text as average, x.rank, x.grad
 
 // kind: month, monthly, exam, semester or year. A locked or published list is shown
 // as it was saved; a draft is calculated now.
-async function classResults(db, { params }) {
+export async function classResults(db, { params }) {
   const access = await one(db, `
     select public.is_admin() as can_manage, public.can_view_averages(id) as sees_drafts,
            public.can_view_results(id, 'published') as sees_published

@@ -1,20 +1,30 @@
-// One monthly test of a class, all subjects in one table. Three views of the same data:
-// entering the scores, the score report, and the ranking. The database calculates.
+// Scores of a class with all subjects in one table, for a month, a semester or the year.
+// Four views of the same data: entering the scores, the report, the ranking, and the grades
+// of each subject. The API calculates.
 import { api, apiGet } from '../api.js';
-import { app, byId, canLeave, el, errorKey, form, nameOf, num, save, select, t } from '../ui/index.js';
-import { print, printRanking } from '../shared/print.js';
+import { app, byId, canLeave, el, errorKey, form, levelOfRow, nameOf, num, save, select, t } from '../ui/index.js';
+import { print, printTable } from '../shared/print.js';
 import { otherYear, readScore, scoreError, tooHigh } from './scores.js';
 
 export const wide = true;
-const VIEWS = ['enter_scores', 'score_report', 'class_ranking'];
+const VIEWS = ['enter_scores', 'score_report', 'class_ranking', 'subject_grades'];
+const GRADES = ['A', 'B', 'C', 'D', 'E', 'F'];
 let classes = [];
-let choice = {}; // { klass, period }: a class id, and "term|month"
+let choice = {}; // { klass, period }: a class id, and "term|month", "term|" or "|"
 let view = VIEWS[0];
 let data = null;
 let loads = 0; // ignores answers for a choice the user has moved on from
 
-const periodsOf = (klass) => klass.terms.flatMap((x) => x.test_months.map((month) => ({
-  key: `${x.id}|${month}`, kind: 'month', term_id: x.id, month, label: `${t(`month_${month}`)}, ${t(`semester_${x.semester}`)}`, term: x })));
+// Entering works on the exam of a semester, so there the semester is named after it.
+const periodsOf = (klass) => (klass.terms.length ? [
+  ...klass.terms.flatMap((x) => [
+    ...x.test_months.map((month) => ({
+      key: `${x.id}|${month}`, kind: 'month', term_id: x.id, month, label: `${t(`month_${month}`)}, ${t(`semester_${x.semester}`)}`, term: x })),
+    { key: `${x.id}|`, kind: 'semester', term_id: x.id, month: null, term: x,
+      label: view === 'enter_scores' ? `${t('semester_exam')}, ${t(`semester_${x.semester}`)}` : t(`semester_${x.semester}`) },
+  ]),
+  { key: '|', kind: 'year', term_id: null, month: null, label: t('whole_year') },
+] : []);
 
 // The test of this month, or the last one before it, or the first of the year.
 function currentPeriod(periods) {
@@ -23,18 +33,18 @@ function currentPeriod(periods) {
     const year = Number(term.start_date.slice(0, 4)) + (month < Number(term.start_date.slice(5, 7)) ? 1 : 0);
     return `${year}-${String(month).padStart(2, '0')}-01`;
   };
-  return periods.filter((p) => startOf(p) <= today).sort((a, b) => startOf(b).localeCompare(startOf(a)))[0] ?? periods[0];
+  return periods.filter((p) => p.kind === 'month' && startOf(p) <= today).sort((a, b) => startOf(b).localeCompare(startOf(a)))[0] ?? periods[0];
 }
 
 // Used by the main menu.
 export function showClass(id) { choice = { klass: id }; }
 
-const path = () => `/classes/${choice.klass}/month-scores/${choice.period.replace('|', '/')}`;
+const path = () => `/classes/${choice.klass}/month-scores${choice.period.split('|').filter(Boolean).map((x) => `/${x}`).join('')}`;
 
 export async function load() {
   loads += 1;
   const mine = loads;
-  // A class without a subject for numbers (kindergarten) is not listed.
+  // A class without subjects is not listed.
   const found = (await apiGet('/scores/classes')).filter((c) => c.subjects.length);
   if (mine !== loads) return;
   classes = found;
@@ -60,14 +70,16 @@ const none = (words = '–') => el('span', { class: 'none' }, words);
 function lookups() {
   const scores = new Map(data.scores.map((s) => [`${s.student_id}|${s.subject_id}`, s]));
   const results = new Map((data.results ?? []).map((r) => [r.student_id, r]));
+  const points = new Map(data.subject_results.map((r) => [`${r.student_id}|${r.subject_id}`, r]));
   const isFilled = (s) => s && (s.score !== null || s.status !== 'scored');
   return {
     scoreOf: (student, subject) => scores.get(`${student.id}|${subject.id}`),
     resultOf: (student) => results.get(student.id),
+    pointsOf: (student, subject) => points.get(`${student.id}|${subject.id}`),
     filled: data.scores.filter((s) => isFilled(s) && byId(data.students, s.student_id)).length,
     // On 10 for every subject, like the printed list. Only for who has all the subjects.
     total(student) {
-      if (!data.sees_drafts) return null;
+      if (!data.sees_drafts || data.kind !== 'month') return null;
       const own = data.subjects.map((x) => [x, scores.get(`${student.id}|${x.id}`)]).filter(([, s]) => isFilled(s));
       return own.length ? own.reduce((sum, [x, s]) => sum + (s.score ?? 0) * 10 / x.max_score, 0).toFixed(2) : null;
     },
@@ -85,6 +97,10 @@ function moveBox(event) {
 }
 
 function drawEnter(panel, title, { scoreOf, filled }) {
+  if (data.kind === 'year') {
+    panel.append(el('p', { class: 'note' }, t('year_no_entry')));
+    return;
+  }
   const canEdit = data.subjects.some((s) => s.can_edit);
   const boxes = data.students.flatMap((student) => data.subjects.filter((s) => s.can_edit)
     .map((subject) => ({ key: `${student.id}|${subject.id}`, student, subject, old: scoreOf(student, subject) })));
@@ -149,26 +165,48 @@ const averageOf = (r) => (r?.average ? el('strong', {}, num(r.average)) : none(r
 const rankOf = (r) => (r?.rank ? el('strong', {}, num(r.rank)) : none());
 const sexOf = (s) => (s.sex ? t(s.sex === 'M' ? 'male' : 'female') : none());
 
-function drawReport(panel, title, klass, period, { scoreOf, resultOf, total }) {
-  const cell = (s) => {
+const gradeMark = (r) => r && el('small', { class: 'grade-mark' }, r.grade);
+
+function drawReport(panel, title, klass, period, { scoreOf, pointsOf, resultOf, total }) {
+  // A month shows the score that was entered; a semester or year the result on 10.
+  const cell = (student, subject) => {
+    const s = scoreOf(student, subject);
+    const r = pointsOf(student, subject);
+    if (data.kind !== 'month') return r ? el('span', { class: r.pass ? null : 'low' }, num(r.points.toFixed(2)), gradeMark(r)) : none();
     if (!s || (s.score === null && s.status === 'scored')) return none();
-    return s.status === 'scored' ? num(s.score) : none(t(`score_${s.status}`));
+    return el('span', { class: r && !r.pass ? 'low' : s.status === 'scored' ? null : 'none' }, s.status === 'scored' ? num(s.score) : t(`score_${s.status}`), gradeMark(r));
   };
+  const part = (label, kind, term, month) => {
+    const lines = new Map(data.parts.filter((x) => x.kind === kind && x.term_id === term && x.month === month).map((x) => [x.student_id, x]));
+    return lines.size > 0 && [label, (s) => averageOf(lines.get(s.id))];
+  };
+  const parts = {
+    month: [],
+    semester: [...(period.term?.test_months ?? []).map((m) => part(t(`month_${m}`), 'month', period.term_id, m)),
+      part(t('monthly_average'), 'monthly', period.term_id, null), part(t('semester_exam'), 'exam', period.term_id, null)],
+    year: klass.terms.map((x) => part(t(`semester_${x.semester}`), 'semester', x.id, null)),
+  }[data.kind].filter(Boolean);
   const ends = data.results ? [
-    [t('month_average'), (s) => averageOf(resultOf(s))],
+    [t(`${data.kind}_average`), (s) => averageOf(resultOf(s))],
     [t('rank'), (s) => rankOf(resultOf(s))],
     [t('grade'), (s) => (resultOf(s)?.grade ? el('span', {}, resultOf(s).grade) : none())],
-  ] : [];
+    data.kind === 'year' && [t('result'), (s) => (typeof resultOf(s)?.pass === 'boolean' ? el('span', {}, t(resultOf(s).pass ? 'pass' : 'fail')) : none())],
+  ].filter(Boolean) : [];
+  const more = [...parts, ...ends];
+  const withTotal = data.sees_drafts && data.kind === 'month';
   panel.append(el('h2', {}, title), statusLine(),
     el('p', { class: 'note' }, t(!data.results ? 'report_own_subjects' : data.absent_counts ? 'average_hint' : 'average_hint_absent_out')),
+    data.kind === 'month' ? '' : el('p', { class: 'note' }, t(`${data.kind}_subject_hint`)),
     el('div', { class: 'averages month-grid', tabindex: '0', role: 'region', 'aria-label': title }, el('table', {},
-      el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, t('student')), el('th', { scope: 'col' }, t('sex')), data.subjects.map(subjectHead),
-        data.sees_drafts && el('th', { scope: 'col' }, t('total_score')), ends.map(([label]) => el('th', { scope: 'col' }, label)))),
+      el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, t('student')), el('th', { scope: 'col' }, t('sex')),
+        data.subjects.map((s) => (data.kind === 'month' ? subjectHead(s) : el('th', { scope: 'col' }, nameOf(s)))),
+        withTotal && el('th', { scope: 'col' }, t('total_score')), more.map(([label]) => el('th', { scope: 'col' }, label)))),
       el('tbody', {}, data.students.map((s) => el('tr', {}, studentHead(s), el('td', {}, sexOf(s)),
-        data.subjects.map((x) => el('td', {}, cell(scoreOf(s, x)))),
-        data.sees_drafts && el('td', {}, total(s) === null ? none() : num(total(s))), ends.map(([, draw]) => el('td', {}, draw(s)))))))));
+        data.subjects.map((x) => el('td', {}, cell(s, x))),
+        withTotal && el('td', {}, total(s) === null ? none() : num(total(s))), more.map(([, draw]) => el('td', {}, draw(s)))))))));
   if (data.sees_drafts) {
-    panel.append(printButton('print_list', () => print('list', { klass, period, status: data.status, students: data.students, parts: [], ends }, data.students)));
+    const list = { klass, period, status: data.status, students: data.students, parts, ends, subjectCell: cell };
+    panel.append(printButton('print_list', () => print('list', list, data.students)));
   }
 }
 
@@ -180,19 +218,46 @@ function drawRanking(panel, title, klass, period, { resultOf, total }) {
   }
   const missing = data.students.reduce((sum, s) => sum + (resultOf(s)?.missing ?? 0), 0);
   panel.append(statusLine());
-  if (missing) {
+  const noMonths = data.kind === 'semester' && !period.term.test_months.length;
+  if (missing || noMonths || !data.students.some((s) => resultOf(s)?.rank)) {
     // An empty score is not 0, so nobody has a place until all are there.
-    panel.append(el('p', { class: 'note' }, `${t('ranking_missing')} ${num(missing)}`));
+    panel.append(el('p', { class: 'note' }, missing ? `${t('ranking_missing')} ${num(missing)}` : t(noMonths ? 'no_test_months' : 'ranking_none')));
     return;
   }
-  const rows = data.students.map((s) => ({ ...s, result: resultOf(s), total: total(s) }))
+  const rows = data.students.map((s) => ({ ...s, result: resultOf(s) }))
     .sort((a, b) => (a.result?.rank ?? Infinity) - (b.result?.rank ?? Infinity) || 0);
+  const columns = [
+    [t('rank'), (s) => rankOf(s.result)],
+    [t('sex'), sexOf],
+    data.sees_drafts && data.kind === 'month' && [t('total_score'), (s) => (total(s) === null ? none() : num(total(s)))],
+    [t(`${data.kind}_average`), (s) => averageOf(s.result)],
+    [t('grade'), (s) => s.result?.grade ?? none()],
+    data.kind === 'year' && [t('result'), (s) => (typeof s.result?.pass === 'boolean' ? t(s.result.pass ? 'pass' : 'fail') : none())],
+  ].filter(Boolean);
+  const [place, ...others] = columns;
   panel.append(el('p', { class: 'note' }, t('ranking_hint')),
     el('div', { class: 'averages ranking', tabindex: '0', role: 'region', 'aria-label': title }, el('table', {},
-      el('thead', {}, el('tr', {}, ['rank', 'student', 'sex', data.sees_drafts && 'total_score', 'month_average', 'grade'].filter(Boolean).map((k) => el('th', { scope: 'col' }, t(k))))),
-      el('tbody', {}, rows.map((s) => el('tr', {}, el('td', {}, rankOf(s.result)), studentHead(s), el('td', {}, sexOf(s)),
-        data.sees_drafts && el('td', {}, s.total === null ? none() : num(s.total)), el('td', {}, averageOf(s.result)), el('td', {}, s.result?.grade ?? none())))))),
-    data.sees_drafts ? printButton('print_ranking', () => printRanking(klass, period, data.status, rows)) : '');
+      el('thead', {}, el('tr', {}, [place[0], t('student'), ...others.map(([label]) => label)].map((label) => el('th', { scope: 'col' }, label)))),
+      el('tbody', {}, rows.map((s) => el('tr', {}, el('td', {}, place[1](s)), studentHead(s), others.map(([, draw]) => el('td', {}, draw(s)))))))),
+    data.sees_drafts ? printButton('print_ranking', () => printTable(t('class_ranking'), klass, period, data.status,
+      [[place[0]], [t('student_code')], [t('full_name'), true], ...others.map(([label]) => [label])],
+      rows.map((s) => [place[1](s), s.student_code, nameOf(s), ...others.map(([, draw]) => draw(s))]))) : '');
+}
+
+// How many students have each grade in each subject.
+function drawGrades(panel, title, klass, period) {
+  const heads = [t('subject'), ...GRADES, t('average'), t('pass'), t('students_graded')];
+  const rows = data.subjects.map((subject) => {
+    const own = data.subject_results.filter((r) => r.subject_id === subject.id);
+    return [nameOf(subject), ...GRADES.map((g) => num(own.filter((r) => r.grade === g).length)),
+      own.length ? num((own.reduce((sum, r) => sum + r.points, 0) / own.length).toFixed(2)) : '–',
+      num(own.filter((r) => r.pass).length), `${num(own.length)}/${num(data.students.length)}`];
+  });
+  panel.append(el('h2', {}, title), statusLine(), el('p', { class: 'note' }, t('subject_grades_hint')),
+    el('div', { class: 'averages month-grid', tabindex: '0', role: 'region', 'aria-label': title }, el('table', {},
+      el('thead', {}, el('tr', {}, heads.map((label) => el('th', { scope: 'col' }, label)))),
+      el('tbody', {}, rows.map(([name, ...cells]) => el('tr', {}, el('th', { scope: 'row' }, el('strong', {}, name)), cells.map((c) => el('td', {}, c))))))),
+    printButton('print_subject_grades', () => printTable(t('subject_grades'), klass, period, data.status, heads.map((label, i) => [label, i === 0]), rows)));
 }
 
 export function render(left, panel) {
@@ -210,12 +275,16 @@ export function render(left, panel) {
     app.refresh();
   };
   const periods = periodsOf(klass);
+  const levelOf = (c) => `${c.level_id}|${c.track_id}`;
+  const levels = [...new Map(classes.map((c) => [levelOf(c), levelOfRow(c)]))];
   const chooser = (id, label, options, key) => el('div', { class: 'field' }, el('label', { for: id }, t(label)),
     select({ id, onchange: (e) => change({ [key]: e.target.value }) }, options, choice[key]));
   left.append(el('div', { class: 'choosers' },
-    chooser('month-class', 'class', classes.map((c) => [c.id, c.name]), 'klass'),
-    periods.length > 0 && chooser('month-period', 'month', periods.map((p) => [p.key, p.label]), 'period')));
-  if (!periods.length) { stop('no_months_year'); return; }
+    el('div', { class: 'field' }, el('label', { for: 'month-level' }, t('level')), select({ id: 'month-level',
+      onchange: (e) => change({ klass: classes.find((c) => levelOf(c) === e.target.value).id }) }, levels, levelOf(klass))),
+    chooser('month-class', 'class', classes.filter((c) => levelOf(c) === levelOf(klass)).map((c) => [c.id, c.name]), 'klass'),
+    periods.length > 0 && chooser('month-period', 'period', periods.map((p) => [p.key, p.label]), 'period')));
+  if (!periods.length) { stop('no_semesters'); return; }
   if (!data?.students.length) { stop('no_class_students'); return; }
   if (!data.subjects.length) { stop('no_score_classes'); return; }
   left.append(el('div', { class: 'views', role: 'group', 'aria-label': t('month_scores') }, VIEWS.map((name) => el('button', {
@@ -232,5 +301,6 @@ export function render(left, panel) {
   const found = lookups();
   if (view === 'enter_scores') drawEnter(panel, title, found);
   else if (view === 'score_report') drawReport(panel, title, klass, period, found);
-  else drawRanking(panel, title, klass, period, found);
+  else if (view === 'class_ranking') drawRanking(panel, title, klass, period, found);
+  else drawGrades(panel, title, klass, period);
 }
