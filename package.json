@@ -6,11 +6,15 @@
     "dev": "node scripts/dev-server.mjs",
     "backup": "node scripts/backup.mjs",
     "vendor": "node scripts/build-vendor.mjs",
-    "test": "node --test tests/data.test.mjs tests/admin.test.mjs tests/lessons.test.mjs tests/scores.test.mjs tests/averages.test.mjs tests/results.test.mjs tests/rights.test.mjs tests/attendance.test.mjs tests/reports.test.mjs tests/details.test.mjs tests/quizzes.test.mjs tests/assignments.test.mjs tests/timetable.test.mjs tests/settings.test.mjs tests/teachers.test.mjs tests/backup.test.mjs tests/dashboard.test.mjs"
+    "lint": "eslint .",
+    "test": "node --test \"tests/*.test.mjs\""
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.3.0",
+    "@eslint/js": "^10.0.1",
     "esbuild": "0.28.2",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
     "puppeteer-core": "^26.3.0"
   },
   "dependencies": {

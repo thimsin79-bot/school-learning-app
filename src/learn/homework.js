@@ -1,6 +1,6 @@
 // Homework for students and parents: the list, and sending an answer or photos.
 import { api } from '../api.js';
-import { day, el, errorKey, nameOf, num, t } from '../admin/ui.js';
+import { day, el, errorKey, nameOf, num, t } from '../ui/index.js';
 
 const MAX_FILES = 4;
 const MAX_BYTES = 5 * 1024 * 1024;

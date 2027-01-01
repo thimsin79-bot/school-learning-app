@@ -1,6 +1,6 @@
 // Academic years and their two semesters.
 import { api } from '../api.js';
-import { app, button, byId, counted, day, el, form, pick, register, remove, save, t } from './ui.js';
+import { app, button, byId, counted, day, el, form, pick, register, remove, save, t } from '../ui/index.js';
 
 export const wide = 'form';
 let selected = null;

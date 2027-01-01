@@ -3,31 +3,20 @@
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
-import { PGlite } from '@electric-sql/pglite';
-import { findRoute } from '../functions/routes.js';
-import { toApiError } from '../functions/errors.js';
+import { createDb, users } from './helpers/database.mjs';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const user = (n) => `00000000-0000-0000-0000-00000000000${n}`;
 const row = (n) => `10000000-0000-0000-0000-00000000000${n}`;
 const [ADMIN, MATH_T, OTHER_T, PARENT, KID, HOMEROOM] = [1, 2, 3, 4, 5, 6].map(user);
 const [S_1, S_2, G1A, K1A, NOW, NEXT, TERM] = [1, 2, 4, 5, 7, 8, 9].map(row);
 let db;
+const { call } = users(() => db);
 let ids;
 let today;
 let month;
 
 before(async () => {
-  db = await PGlite.create();
-  await db.exec(`create schema neon_auth;
-    create table neon_auth."user" (id uuid primary key, email text unique, name text,
-      role text not null default 'user', banned boolean not null default false);`);
-  const folder = join(root, 'supabase/migrations');
-  for (const file of readdirSync(folder).sort()) await db.exec(readFileSync(join(folder, file), 'utf8'));
-  await db.exec(readFileSync(join(root, 'supabase/seed.sql'), 'utf8'));
+  db = await createDb();
   const find = async (table, code) => (await db.query(`select id from ${table} where code = $1`, [code])).rows[0].id;
   ids = { g1: await find('levels', 'G1'), k1: await find('levels', 'K1'), common: await find('tracks', 'COMMON'),
     math: await find('subjects', 'MATH'), khm: await find('subjects', 'KHM') };
@@ -63,20 +52,6 @@ before(async () => {
 });
 after(() => db?.close());
 
-async function call(userId, method, path, body = {}) {
-  const route = findRoute(method, path);
-  assert.ok(route, `${method} ${path} exists`);
-  await db.exec('begin; set local role app_api;');
-  try {
-    await db.query(`select set_config('app.user_id', $1, true)`, [userId]);
-    const result = await route.handler(db, { params: route.params, body });
-    await db.exec('commit');
-    return result;
-  } catch (err) {
-    await db.exec('rollback');
-    throw toApiError(err) ?? err;
-  }
-}
 const see = (who) => call(who, 'GET', '/dashboard/teacher');
 const mathDone = (d) => d.classes[0].tests.find((x) => x.subject_id === ids.math)?.is_done;
 

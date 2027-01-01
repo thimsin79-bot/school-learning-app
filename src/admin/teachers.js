@@ -1,9 +1,9 @@
 // Teachers: the list, and for the chosen teacher the profile or the classes. Accounts,
 // passwords and stages stay on the Accounts page.
 import { api, apiGet } from '../api.js';
-import { profileForm, workList } from '../teacher/profile-form.js';
+import { profileForm, workList } from '../shared/profile-form.js';
 import { newTeacher } from './accounts.js';
-import { app, button, byId, canLeave, counted, el, form, nameOf, num, pick, register, save, select, t } from './ui.js';
+import { app, button, byId, canLeave, counted, el, form, nameOf, num, pick, register, save, select, t } from '../ui/index.js';
 
 export const wide = 'form';
 let teachers = [];

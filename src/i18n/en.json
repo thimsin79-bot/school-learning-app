@@ -155,6 +155,7 @@
   "err_duplicate": "This already exists. Use another name or code.",
   "err_in_use": "This cannot be deleted because it is in use.",
   "err_missing": "Fill in the required boxes.",
+  "err_too_large": "This is too much at once. Save less at a time.",
   "err_too_long": "The text is too long.",
   "err_invalid": "Something is not valid. Check it and try again.",
   "err_bad_date": "The date is not valid.",

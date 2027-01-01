@@ -1,7 +1,7 @@
 // The teacher's own profile.
 import { api, apiGet } from '../api.js';
-import { el, save, t } from '../admin/ui.js';
-import { profileForm, workList } from './profile-form.js';
+import { el, save, t } from '../ui/index.js';
+import { profileForm, workList } from '../shared/profile-form.js';
 
 let teacher = null;
 export async function load() { teacher = await apiGet('/profile'); }

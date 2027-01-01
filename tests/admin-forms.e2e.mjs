@@ -71,7 +71,6 @@ const saveForm = async (wantError = false) => {
     return r?.textContent && !/កំពុង|Saving/.test(r.textContent) && (!bad || r.classList.contains('error')) ? r.textContent : null;
   }, {}, wantError).then((h) => h.jsonValue());
 };
-const heading = () => page.$eval('#panel h2', (e) => e.textContent);
 const rowTexts = () => page.$$eval('#list li', (l) => l.map((x) => x.innerText.replace(/\s+/g, ' ')));
 // Is Save inside the window while the panel is at the top of its scroll?
 const saveSeen = () => page.evaluate(() => {
@@ -239,7 +238,7 @@ try {
   await page.waitForSelector('#lesson-level');
   await measure('#lesson-level');
   check('10: every level name fits, 360 to 1366 px', widths.every((x) => x.room >= x.longest && !x.overflow), widths.filter((x) => x.room < x.longest || x.overflow));
-  await choose('#lesson-level', 'មត្តេយ្យ ថ្នាក់ទី២');
+  await choose('#lesson-level', 'មត្តេយ្យកម្រិតទី២');
   await page.waitForFunction(() => document.querySelector('#lesson-level').selectedOptions[0].textContent.includes('ទី២') && document.querySelectorAll('#list li').length === 0);
   await ready();
   const { rows: [spot] } = await db.query(`select l.id as level, t.id as track from levels l, tracks t where l.code = 'K2' and t.code = 'COMMON'`);

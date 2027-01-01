@@ -3,15 +3,10 @@
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
-import { PGlite } from '@electric-sql/pglite';
 import { findRoute } from '../functions/routes.js';
-import { toApiError } from '../functions/errors.js';
 import { decodeFile, parseCsv, readStudents, TEMPLATE } from '../src/csv.js';
+import { createDb, refuses, users } from './helpers/database.mjs';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const user = (n) => `00000000-0000-0000-0000-00000000000${n}`;
 const [ADMIN, TEACHER, OTHER_TEACHER, PARENT, STUDENT, HOMEROOM] = [1, 2, 3, 4, 5, 6].map(user);
 let db;
@@ -21,13 +16,7 @@ let classA;
 let classB;
 
 before(async () => {
-  db = await PGlite.create();
-  await db.exec(`create schema neon_auth;
-    create table neon_auth."user" (id uuid primary key, email text unique, name text,
-      role text not null default 'user', banned boolean not null default false);`);
-  const folder = join(root, 'supabase/migrations');
-  for (const file of readdirSync(folder).sort()) await db.exec(readFileSync(join(folder, file), 'utf8'));
-  await db.exec(readFileSync(join(root, 'supabase/seed.sql'), 'utf8'));
+  db = await createDb();
   await db.exec(`insert into neon_auth."user" (id, email, name, role) values
     ('${ADMIN}', 'a@test.invalid', 'Admin', 'admin'), ('${TEACHER}', 't@test.invalid', 'Teacher', 'teacher'),
     ('${OTHER_TEACHER}', 'o@test.invalid', 'Other', 'teacher'), ('${PARENT}', 'p@test.invalid', 'Parent', 'parent'),
@@ -36,25 +25,7 @@ before(async () => {
 });
 after(() => db?.close());
 
-// One API call: a transaction as app_api for this user, rolled back on error.
-async function call(userId, method, path, body = {}) {
-  const route = findRoute(method, path);
-  assert.ok(route, `${method} ${path} exists`);
-  await db.exec('begin; set local role app_api;');
-  try {
-    await db.query(`select set_config('app.user_id', $1, true)`, [userId]);
-    const result = await route.handler(db, { params: route.params, body });
-    await db.exec('commit');
-    return result;
-  } catch (err) {
-    await db.exec('rollback');
-    throw toApiError(err) ?? err;
-  }
-}
-const refuses = (promise, code) => assert.rejects(promise, (err) => {
-  assert.equal(err.code, code);
-  return true;
-});
+const { call } = users(() => db);
 const id = (list, code) => setup[list].find((x) => x.code === code).id;
 const YEAR = { name: 'Test year', start_date: '2030-01-01', end_date: '2030-12-31', is_current: true };
 // Made-up students with Khmer names, including stacked consonants and vowels.

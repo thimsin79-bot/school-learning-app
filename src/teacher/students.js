@@ -1,9 +1,9 @@
 // The students in the teacher's classes this year. Read only, except for the
 // homeroom teacher, who manages the students of the class.
 import { api, apiGet } from '../api.js';
-import { addCopyButton, detailFields, drawRoster, splitDetails } from './roster.js';
-import { printRoster } from './print.js';
-import { app, button, byId, day, el, form, nameOf, people, pick, register, remove, save, select, t } from '../admin/ui.js';
+import { addCopyButton, codeField, detailFields, drawRoster, personFields, splitDetails } from '../shared/roster.js';
+import { printRoster } from '../shared/print.js';
+import { app, button, byId, day, el, form, nameOf, people, pick, register, remove, save, select, t } from '../ui/index.js';
 
 let students = [];
 let search = '';
@@ -36,13 +36,8 @@ function edit(panel, s) {
     serverErrors: { duplicate: ['student_code', 'err_code_taken'], bad_code: ['student_code'] },
     fields: [
       !s && { name: 'class_id', label: t('class'), type: 'select', required: true, value: byId(own, filter)?.id ?? own[0].id, options: own.map((c) => [c.id, c.name]) },
-      !s && { name: 'student_code', label: t('student_code'), required: true, hint: t('student_code_hint'), attrs: { maxlength: 30 },
-        check: (v) => (/^[a-z0-9][a-z0-9._/-]*$/i.test(v) ? null : 'err_bad_code') },
-      { name: 'full_name_km', label: t('name_km'), required: true, value: s?.full_name_km },
-      { name: 'full_name_en', label: t('name_latin'), value: s?.full_name_en },
-      { name: 'sex', label: t('sex'), type: 'select', value: s?.sex, options: [['', t('not_set')], ['M', t('male')], ['F', t('female')]] },
-      { name: 'birth_date', label: t('birth_date'), type: 'date', value: s?.birth_date,
-        check: (v) => (v > new Date().toISOString().slice(0, 10) ? 'err_future_date' : null) },
+      !s && codeField(),
+      ...personFields(s),
       ...detailFields(s?.details),
     ],
     onSubmit: (values) => save(async () => {

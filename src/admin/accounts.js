@@ -2,7 +2,7 @@
 // caller is an admin, so this form gives no extra power to anyone else.
 import { createAccount, deleteAccount, renameAccount, resetPassword } from '../auth.js';
 import { api, apiGet } from '../api.js';
-import { app, button, byId, counted, form, nameOf, loginName, pick, readStages, register, remove, save, select, stageFields, stageNames, t } from './ui.js';
+import { app, button, byId, counted, form, nameOf, loginName, pick, readStages, register, remove, save, select, stageFields, stageNames, t } from '../ui/index.js';
 
 export const wide = 'form';
 const MIN_PASSWORD = 10;
@@ -131,16 +131,16 @@ export function render(left, panel) {
       ...passwordFields,
     ],
     onSubmit: (v, node) => save(async () => {
-      const account = { name: v.name, username: v.username.toLowerCase(), role: v.role, password: node.elements.password.value };
+      const wanted = { name: v.name, username: v.username.toLowerCase(), role: v.role, password: node.elements.password.value };
       const stage_ids = v.role === 'teacher' && readStages(v);
       let user;
       try {
-        user = await createAccount(account);
+        user = await createAccount(wanted);
       } catch (err) {
         throw err.code === 'refused' ? Object.assign(err, { code: 'forbidden' }) : err;
       }
       if (stage_ids) await api('PUT', `/teachers/${user.id}/stages`, { stage_ids });
-      return account.username;
+      return wanted.username;
     }, 'create_done'),
   }));
 }

@@ -1,23 +1,18 @@
 // Backup and restore on PGlite, with made-up people.
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
-import { PGlite } from '@electric-sql/pglite';
 import { KEEP_DAYS, fileName, oldFiles, pack, putBack, readAll, unpack } from '../scripts/backup-core.mjs';
+import { createDb } from './helpers/database.mjs';
 
-const root = new URL('../supabase/', import.meta.url);
 const id = (n) => `10000000-0000-0000-0000-00000000000${n}`;
 let db;
 let file;
 
 before(async () => {
-  db = await PGlite.create();
-  await db.exec(`create schema neon_auth;
+  db = await createDb({ auth: `create schema neon_auth;
     create table neon_auth."user" (id uuid primary key, email text unique, name text, role text not null default 'user', banned boolean not null default false);
     create table neon_auth.account (id uuid primary key, "userId" uuid not null references neon_auth."user" on delete cascade, password text);
-    create table neon_auth.session (id uuid primary key, token text);`);
-  for (const name of readdirSync(new URL('migrations/', root)).sort()) await db.exec(readFileSync(new URL(`migrations/${name}`, root), 'utf8'));
-  await db.exec(readFileSync(new URL('seed.sql', root), 'utf8'));
+    create table neon_auth.session (id uuid primary key, token text);` });
   await db.exec(`insert into neon_auth."user" (id, email, name) values ('${id(1)}', 'a@example.com', 'A');
     insert into neon_auth.account values ('${id(2)}', '${id(1)}', 'made-up');
     insert into neon_auth.session values ('${id(3)}', 'secret-token');

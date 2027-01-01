@@ -1,30 +1,19 @@
 // Score checks: the real API handlers and direct SQL on PGlite, as role app_api with RLS on.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
-import { PGlite } from '@electric-sql/pglite';
-import { findRoute } from '../functions/routes.js';
-import { toApiError } from '../functions/errors.js';
+import { createDb, refuses, refusesRows, users } from './helpers/database.mjs';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const user = (n) => `00000000-0000-0000-0000-00000000000${n}`;
 const row = (n) => `10000000-0000-0000-0000-0000000000${String(n).padStart(2, '0')}`;
 const [ADMIN, MATH_T, KHM_T, HOMEROOM, PARENT, KID, BOTH] = [1, 2, 3, 4, 5, 6, 7].map(user);
 const [YEAR, OLD_YEAR, C7, CK, C_OLD, T1, T2, T_OLD] = [1, 2, 3, 4, 5, 6, 7, 8].map(row);
 const [S1, S2, S3, S_LEFT, S_K] = [21, 22, 23, 24, 25].map(row);
 let db;
+const { call, sql } = users(() => db);
 let ids;
 
 before(async () => {
-  db = await PGlite.create();
-  await db.exec(`create schema neon_auth;
-    create table neon_auth."user" (id uuid primary key, email text unique, name text,
-      role text not null default 'user', banned boolean not null default false);`);
-  const folder = join(root, 'supabase/migrations');
-  for (const file of readdirSync(folder).sort()) await db.exec(readFileSync(join(folder, file), 'utf8'));
-  await db.exec(readFileSync(join(root, 'supabase/seed.sql'), 'utf8'));
+  db = await createDb();
   const find = async (table, code) => (await db.query(`select id from ${table} where code = $1`, [code])).rows[0].id;
   ids = { g7: await find('levels', 'G7'), k1: await find('levels', 'K1'), common: await find('tracks', 'COMMON'),
     math: await find('subjects', 'MATH'), khm: await find('subjects', 'KHM'), sci: await find('subjects', 'SCI'), phy: await find('subjects', 'PHY') };
@@ -58,29 +47,6 @@ before(async () => {
 });
 after(() => db?.close());
 
-async function as(userId, work) {
-  await db.exec('begin; set local role app_api;');
-  try {
-    await db.query(`select set_config('app.user_id', $1, true)`, [userId]);
-    const result = await work();
-    await db.exec('commit');
-    return result;
-  } catch (err) {
-    await db.exec('rollback');
-    throw toApiError(err) ?? err;
-  }
-}
-function call(userId, method, path, body = {}) {
-  const route = findRoute(method, path);
-  assert.ok(route, `${method} ${path} exists`);
-  return as(userId, () => route.handler(db, { params: route.params, body }));
-}
-const sql = (userId, text, params) => as(userId, async () => (await db.query(text, params)).rows);
-const refuses = (promise, code, rows) => assert.rejects(promise, (err) => {
-  assert.equal(err.code, code, err.message);
-  if (rows) assert.deepEqual(err.rows, rows);
-  return true;
-});
 const path = (subject = ids.math, term = T1, klass = C7) => `/classes/${klass}/scores/${subject}/${term}`;
 const sheet = (who, ...where) => call(who, 'GET', path(...where));
 const enter = async (who, values, ...where) => {
@@ -113,7 +79,7 @@ test('entering: 0 is a score, empty is not; decimals; who and when', async () =>
 
 test('wrong numbers: nothing of the request is saved, and the rows are named', async () => {
   for (const bad of [-1, 10.01, 7.255, '8', NaN, true]) {
-    await refuses(enter(MATH_T, { [S1]: 5, [S3]: bad }), 'bad_score', [S3]);
+    await refusesRows(enter(MATH_T, { [S1]: 5, [S3]: bad }), 'bad_score', [S3]);
   }
   assert.deepEqual(await scoresOf(MATH_T), [0, 7.25, null]);
   await refuses(enter(MATH_T, { [S1]: 5, [S_LEFT]: 5 }), 'not_in_class');
@@ -167,7 +133,7 @@ test('a change by someone else is not overwritten', async () => {
   await enter(ADMIN, { [S1]: 3 });
   const mine = (score, version) => call(MATH_T, 'PUT', path(), { scores: [
     { student_id: S1, score, seen: version }, { student_id: S2, score: 1, seen: seen[1].changed_at }] });
-  await refuses(mine(4, seen[0].changed_at), 'score_conflict', [S1]);
+  await refusesRows(mine(4, seen[0].changed_at), 'score_conflict', [S1]);
   assert.deepEqual(await scoresOf(MATH_T), [3, 7.25, 6], 'nothing was saved');
   await mine(4, (await sheet(MATH_T)).rows[0].changed_at);
   assert.deepEqual(await scoresOf(MATH_T), [4, 1, 6]);

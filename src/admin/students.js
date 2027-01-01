@@ -1,9 +1,9 @@
 // Students of the school: list, add, edit, link parents, import from CSV.
 import { api, apiGet } from '../api.js';
 import { decodeFile, readStudents, TEMPLATE } from '../csv.js';
-import { addCopyButton, detailFields, drawRoster, splitDetails } from '../teacher/roster.js';
-import { printRoster } from '../teacher/print.js';
-import { app, button, byId, canLeave, day, el, errorKey, form, levelTracks, nameOf, num, people, pick, register, remove, save, select, t, userOption, usersWithRole } from './ui.js';
+import { addCopyButton, codeField, detailFields, drawRoster, personFields, splitDetails } from '../shared/roster.js';
+import { printRoster } from '../shared/print.js';
+import { app, button, byId, canLeave, day, el, errorKey, form, levelTracks, nameOf, num, people, pick, register, remove, save, select, t, userOption, usersWithRole } from '../ui/index.js';
 
 export const needsYear = true;
 export let wide = true; // the list and the form are separate pages, each over the whole width
@@ -158,13 +158,8 @@ function renderForm(left, panel) {
     fields: [
       { name: 'class_id', label: t('class'), type: 'select', hint: classes.length ? null : t('no_classes'),
         options: [['', t('no_class')], ...classes.map((c) => [c.id, `${c.name} (${levelOf(c)})`])], value: s ? s.class_id : newClass() },
-      { name: 'student_code', label: t('student_code'), required: true, value: s?.student_code,
-        check: (v) => (/^[a-z0-9][a-z0-9._/-]*$/i.test(v) ? null : 'err_bad_code'), hint: t('student_code_hint'), attrs: { maxlength: 30 } },
-      { name: 'full_name_km', label: t('name_km'), required: true, value: s?.full_name_km },
-      { name: 'full_name_en', label: t('name_latin'), value: s?.full_name_en },
-      { name: 'sex', label: t('sex'), type: 'select', value: s?.sex, options: [['', t('not_set')], ['M', t('male')], ['F', t('female')]] },
-      { name: 'birth_date', label: t('birth_date'), type: 'date', value: s?.birth_date,
-        check: (v) => (v > new Date().toISOString().slice(0, 10) ? 'err_future_date' : null) },
+      codeField(s),
+      ...personFields(s),
       { name: 'auth_user_id', label: t('student_account'), type: 'select', value: s?.auth_user_id, hint: t('student_account_hint'),
         options: [['', t('none')], ...usersWithRole('student').filter((u) => !taken.has(u.id)).map(userOption)] },
       ...detailFields(s?.details),

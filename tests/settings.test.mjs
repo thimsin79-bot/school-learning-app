@@ -1,14 +1,9 @@
 // Settings checks on PGlite, as role app_api with RLS on: the school and the grading rules.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
-import { PGlite } from '@electric-sql/pglite';
-import { findPublic, findRoute } from '../functions/routes.js';
-import { toApiError } from '../functions/errors.js';
+import { findPublic } from '../functions/routes.js';
+import { createDb, refuses, users } from './helpers/database.mjs';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const user = (n) => `00000000-0000-0000-0000-00000000000${n}`;
 const row = (n) => `10000000-0000-0000-0000-0000000000${String(n).padStart(2, '0')}`;
 const [ADMIN, HOMEROOM, PARENT, KID, NOBODY] = [1, 2, 3, 4, 5].map(user);
@@ -17,22 +12,13 @@ const S = [21, 22].map(row);
 const DEFAULTS = { pass_mark: 5, grade_a: 9, grade_b: 8, grade_c: 7, grade_d: 6, grade_e: 5,
   word_good: 8, word_fairly_good: 6.5, word_medium: 5, absent_counts: true };
 let db;
+const { as, call, sql } = users(() => db);
 let math;
 let khm;
 
 before(async () => {
-  db = await PGlite.create();
-  await db.exec(`create schema neon_auth;
-    create table neon_auth."user" (id uuid primary key, email text unique, name text,
-      role text not null default 'user', banned boolean not null default false);`);
-  const folder = join(root, 'supabase/migrations');
-  const files = readdirSync(folder).sort();
   // A year from before this change must get its rules from the migration.
-  for (const file of files) {
-    if (file.includes('_settings')) await db.exec(`insert into academic_years (id, name, start_date, end_date, is_current) values ('${YEAR}', 'now', '2030-10-01', '2031-08-31', true)`);
-    await db.exec(readFileSync(join(folder, file), 'utf8'));
-  }
-  await db.exec(readFileSync(join(root, 'supabase/seed.sql'), 'utf8'));
+  db = await createDb({ before: (base, file) => file.includes('_settings') && base.exec(`insert into academic_years (id, name, start_date, end_date, is_current) values ('${YEAR}', 'now', '2030-10-01', '2031-08-31', true)`) });
   const find = async (table, code) => (await db.query(`select id from ${table} where code = $1`, [code])).rows[0].id;
   const [g1, common] = [await find('levels', 'G1'), await find('tracks', 'COMMON')];
   math = await find('subjects', 'MATH');
@@ -56,28 +42,6 @@ before(async () => {
 });
 after(() => db?.close());
 
-async function as(userId, work) {
-  await db.exec('begin; set local role app_api;');
-  try {
-    await db.query(`select set_config('app.user_id', $1, true)`, [userId]);
-    const result = await work();
-    await db.exec('commit');
-    return result;
-  } catch (err) {
-    await db.exec('rollback');
-    throw toApiError(err) ?? err;
-  }
-}
-function call(userId, method, path, body = {}) {
-  const route = findRoute(method, path);
-  assert.ok(route, `${method} ${path} exists`);
-  return as(userId, () => route.handler(db, { params: route.params, body }));
-}
-const refuses = (promise, ...codes) => assert.rejects(promise, (err) => {
-  assert.ok(codes.includes(err.code), `${err.code}: ${err.message}`);
-  return true;
-});
-const sql = (who, text, params) => as(who, async () => (await db.query(text, params)).rows);
 const setRules = (who, change, year = YEAR) => call(who, 'PUT', `/years/${year}/rules`, { ...DEFAULTS, ...change });
 const october = async () => {
   const { lines } = await call(ADMIN, 'GET', `/classes/${C1}/results`);

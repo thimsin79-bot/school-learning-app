@@ -1,6 +1,6 @@
 // Classes of the chosen year, with a homeroom teacher and one teacher per subject.
 import { api, apiGet } from '../api.js';
-import { app, button, byId, canLeave, counted, el, errorKey, form, levelTrackName, levelTracks, nameOf, people, pick, register, remove, save, select, stageNames, t, userOption, usersWithRole } from './ui.js';
+import { app, button, byId, canLeave, counted, el, errorKey, form, levelTrackName, levelTracks, nameOf, people, pick, register, remove, save, select, stageNames, t, userOption, usersWithRole } from '../ui/index.js';
 import { openImport, showClass } from './students.js';
 
 export const needsYear = true;

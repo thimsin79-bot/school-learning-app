@@ -1,7 +1,7 @@
 // Doing a quiz: a start page, the questions with a clock, then the marked work.
 // Right answers arrive only in the reply to submitting; the server does the marking.
 import { api } from '../api.js';
-import { byId, el, errorKey, num, t } from '../admin/ui.js';
+import { byId, el, errorKey, num, t } from '../ui/index.js';
 
 let run = null; // { quizId, attempt, answers, ends, review, sending, error }
 let clock = null;

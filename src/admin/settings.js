@@ -2,8 +2,8 @@
 // of the chosen year.
 import { api, apiGet } from '../api.js';
 import { showBrand } from '../brand.js';
-import { pictureField } from './picture.js';
-import { app, byId, el, form, num, pick, register, save, t } from './ui.js';
+import { pictureField } from '../shared/picture.js';
+import { app, byId, el, form, num, pick, register, save, t } from '../ui/index.js';
 
 const GRADES = ['a', 'b', 'c', 'd', 'e'].map((g) => `grade_${g}`);
 const WORDS = ['word_good', 'word_fairly_good', 'word_medium'];

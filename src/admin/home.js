@@ -1,17 +1,17 @@
 // Main menu of the admin: every function of the school, by grade level.
 import { apiGet } from '../api.js';
-import * as assignments from '../teacher/assignments.js';
-import * as attendance from '../teacher/attendance.js';
-import * as results from '../teacher/results.js';
-import * as scores from '../teacher/scores.js';
-import * as timetable from '../teacher/timetable.js';
+import * as assignments from '../pages/assignments.js';
+import * as attendance from '../pages/attendance.js';
+import * as results from '../pages/results.js';
+import * as scores from '../pages/scores.js';
+import * as timetable from '../pages/timetable.js';
 import * as classPage from './classes.js';
-import * as lessons from './lessons.js';
-import * as quizzes from './quizzes.js';
-import { drawPage } from './menu.js';
+import * as lessons from '../pages/lessons.js';
+import * as quizzes from '../pages/quizzes.js';
+import { drawPage } from '../shared/menu.js';
 import * as students from './students.js';
 import * as subjects from './subjects.js';
-import { app, byId, levelTracks, nameOf, num, people, t } from './ui.js';
+import { app, byId, levelTracks, nameOf, num, people, t } from '../ui/index.js';
 
 export const needsYear = true;
 export const wide = true;

@@ -1,16 +1,16 @@
 // Main menu of a teacher: the classes of this year by stage, each with only the
 // functions this teacher may use there. The API decides; this only shows it.
 import { apiGet } from '../api.js';
-import * as lessons from '../admin/lessons.js';
-import * as quizzes from '../admin/quizzes.js';
-import { drawPage } from '../admin/menu.js';
-import { byId, levelTrackName, nameOf } from '../admin/ui.js';
-import * as assignments from './assignments.js';
-import * as attendance from './attendance.js';
-import * as results from './results.js';
-import * as scores from './scores.js';
+import * as lessons from '../pages/lessons.js';
+import * as quizzes from '../pages/quizzes.js';
+import { drawPage } from '../shared/menu.js';
+import { byId, levelTrackName, nameOf } from '../ui/index.js';
+import * as assignments from '../pages/assignments.js';
+import * as attendance from '../pages/attendance.js';
+import * as results from '../pages/results.js';
+import * as scores from '../pages/scores.js';
 import * as students from './students.js';
-import * as timetable from './timetable.js';
+import * as timetable from '../pages/timetable.js';
 
 export const wide = true;
 let classes = [];

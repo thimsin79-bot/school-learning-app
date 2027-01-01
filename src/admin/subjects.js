@@ -1,8 +1,8 @@
 // Subjects and study hours per week in the chosen year. Each kindergarten level has
 // a page of its own; primary, lower and upper secondary have one page each.
 import { api, apiGet } from '../api.js';
-import { printLoads } from '../teacher/print.js';
-import { app, button, byId, canLeave, el, form, levelTracks, nameOf, num, pick, register, remove, save, select, t, whole } from './ui.js';
+import { printLoads } from '../shared/print.js';
+import { app, button, byId, canLeave, el, form, levelTracks, nameOf, num, pick, register, remove, save, select, t, whole } from '../ui/index.js';
 
 export const needsYear = true;
 let hours = [];

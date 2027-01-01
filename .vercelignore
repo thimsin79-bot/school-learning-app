@@ -1,5 +1,5 @@
 node_modules
-supabase
+database
 tests
 docs
 *.md
@@ -12,5 +12,7 @@ package-lock.json
 .vercelignore
 functions
 neon.ts
+.github
+eslint.config.js
 scripts
 samples

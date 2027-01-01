@@ -5,7 +5,7 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import pg from 'pg';
 import { attachDatabasePool } from '@neon/functions';
-import { ApiError, toApiError } from './errors.js';
+import { ApiError, toApiError } from './core/errors.js';
 import { findPublic, findRoute } from './routes.js';
 
 const MAX_BODY = 1_000_000; // characters

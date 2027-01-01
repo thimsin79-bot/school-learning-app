@@ -1,14 +1,8 @@
 // Ranking, grades, locking and publishing: the real API handlers on PGlite, as role app_api with RLS on.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
-import { PGlite } from '@electric-sql/pglite';
-import { findRoute } from '../functions/routes.js';
-import { toApiError } from '../functions/errors.js';
+import { createDb, refuses, users } from './helpers/database.mjs';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const user = (n) => `00000000-0000-0000-0000-00000000000${n}`;
 const row = (n) => `10000000-0000-0000-0000-0000000000${String(n).padStart(2, '0')}`;
 const [ADMIN, MATH_T, HOMEROOM, PARENT, KID, OTHER_T, OTHER_KID] = [1, 2, 3, 4, 5, 6, 7].map(user);
@@ -16,16 +10,11 @@ const [YEAR, C1, C2, T1, T2] = [1, 2, 3, 4, 5].map(row);
 const S = [21, 22, 23, 24].map(row);
 const S_OTHER = row(25);
 let db;
+const { call, sql } = users(() => db);
 let math;
 
 before(async () => {
-  db = await PGlite.create();
-  await db.exec(`create schema neon_auth;
-    create table neon_auth."user" (id uuid primary key, email text unique, name text,
-      role text not null default 'user', banned boolean not null default false);`);
-  const folder = join(root, 'supabase/migrations');
-  for (const file of readdirSync(folder).sort()) await db.exec(readFileSync(join(folder, file), 'utf8'));
-  await db.exec(readFileSync(join(root, 'supabase/seed.sql'), 'utf8'));
+  db = await createDb();
   const find = async (table, code) => (await db.query(`select id from ${table} where code = $1`, [code])).rows[0].id;
   const [g1, common] = [await find('levels', 'G1'), await find('tracks', 'COMMON')];
   math = await find('subjects', 'MATH');
@@ -49,28 +38,6 @@ before(async () => {
 });
 after(() => db?.close());
 
-async function as(userId, work) {
-  await db.exec('begin; set local role app_api;');
-  try {
-    await db.query(`select set_config('app.user_id', $1, true)`, [userId]);
-    const result = await work();
-    await db.exec('commit');
-    return result;
-  } catch (err) {
-    await db.exec('rollback');
-    throw toApiError(err) ?? err;
-  }
-}
-function call(userId, method, path, body = {}) {
-  const route = findRoute(method, path);
-  assert.ok(route, `${method} ${path} exists`);
-  return as(userId, () => route.handler(db, { params: route.params, body }));
-}
-const sql = (who, text, params) => as(who, async () => (await db.query(text, params)).rows);
-const refuses = (promise, ...codes) => assert.rejects(promise, (err) => {
-  assert.ok(codes.includes(err.code), `${err.code}: ${err.message}`);
-  return true;
-});
 const sheet = (term, month) => `/classes/${C1}/scores/${math}/${term}${month ? `/${month}` : ''}`;
 async function enter(who, term, month, points, reason) {
   const { rows } = await call(who, 'GET', sheet(term, month));

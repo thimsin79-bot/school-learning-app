@@ -2,32 +2,21 @@
 // Who may read and write them, and the import. Real API handlers on PGlite, RLS on.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
-import { PGlite } from '@electric-sql/pglite';
-import { findRoute } from '../functions/routes.js';
-import { toApiError } from '../functions/errors.js';
 import { readStudents, TEMPLATE } from '../src/csv.js';
 import { DETAILS } from '../src/student-fields.js';
+import { createDb, refuses, users } from './helpers/database.mjs';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const user = (n) => `00000000-0000-0000-0000-00000000000${n}`;
 const row = (n) => `10000000-0000-0000-0000-0000000000${String(n).padStart(2, '0')}`;
 const [ADMIN, HOME_T, MATH_T, PARENT, KID] = [1, 2, 3, 4, 5].map(user);
 const [YEAR, T1, T2, C1, C2] = [1, 2, 3, 4, 5].map(row);
 const [S1, S2, S_OTHER] = [21, 22, 23].map(row);
 let db;
+const { call } = users(() => db);
 let subject;
 
 before(async () => {
-  db = await PGlite.create();
-  await db.exec(`create schema neon_auth;
-    create table neon_auth."user" (id uuid primary key, email text unique, name text,
-      role text not null default 'user', banned boolean not null default false);`);
-  const folder = join(root, 'supabase/migrations');
-  for (const file of readdirSync(folder).sort()) await db.exec(readFileSync(join(folder, file), 'utf8'));
-  await db.exec(readFileSync(join(root, 'supabase/seed.sql'), 'utf8'));
+  db = await createDb();
   subject = Object.fromEntries((await db.query('select code, id from subjects')).rows.map((r) => [r.code, r.id]));
   const g1 = (await db.query(`select id from levels where code = 'G1'`)).rows[0].id;
   const common = (await db.query(`select id from tracks where code = 'COMMON'`)).rows[0].id;
@@ -50,21 +39,6 @@ before(async () => {
 });
 after(() => db?.close());
 
-async function call(userId, method, path, body = {}) {
-  const route = findRoute(method, path);
-  assert.ok(route, `${method} ${path} exists`);
-  await db.exec('begin; set local role app_api;');
-  try {
-    await db.query(`select set_config('app.user_id', $1, true)`, [userId]);
-    const result = await route.handler(db, { params: route.params, body });
-    await db.exec('commit');
-    return result;
-  } catch (err) {
-    await db.exec('rollback');
-    throw toApiError(err) ?? err;
-  }
-}
-const refuses = (promise, code) => assert.rejects(promise, (err) => { assert.equal(err.code, code); return true; });
 const base = { full_name_km: 'តេស្ត មួយ', full_name_en: null, sex: 'F', birth_date: '2019-11-05' };
 const details = { birth_village: 'ភូមិតេស្ត', father_name: 'តេស្ត ឪពុក', mother_job: 'គ្រូ', came_from: 'K1', joined_on: '2025-10-01', guardian_phone: '012 000 000', remarks: 'រួសរាយ' };
 const homeList = async (who) => (await call(who, 'GET', '/students')).find((s) => s.id === S1);

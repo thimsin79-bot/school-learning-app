@@ -6,8 +6,8 @@ import '../brand.js';
 import { applyLang, currentLang } from '../i18n.js';
 import { homeworkList, homeworkView, leaveHomework, waiting } from './homework.js';
 import { leaveQuiz, quizView } from './quiz.js';
-import { DAYS, dayName, entryAt, hoursOf, subjectBox, today } from '../week.js';
-import { app, byId, day, el, errorKey, nameOf, num, t } from '../admin/ui.js';
+import { DAYS, dayName, entryAt, hoursOf, subjectBox, today } from '../shared/week.js';
+import { app, byId, day, el, errorKey, nameOf, num, t } from '../ui/index.js';
 
 const role = document.body.dataset.role;
 const YOUNG = ['K1', 'K2', 'K3', 'G1', 'G2']; // big pictures and buttons, little text

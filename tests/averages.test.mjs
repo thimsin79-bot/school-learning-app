@@ -2,30 +2,21 @@
 // as role app_api with RLS on. The numbers come from BUILD-APP.md section 6.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
-import { PGlite } from '@electric-sql/pglite';
-import { findRoute, monthsBetween } from '../functions/routes.js';
-import { toApiError } from '../functions/errors.js';
+import { findRoute } from '../functions/routes.js';
+import { monthsBetween } from '../functions/modules/years.js';
+import { createDb, refuses, refusesRows, users } from './helpers/database.mjs';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const user = (n) => `00000000-0000-0000-0000-00000000000${n}`;
 const row = (n) => `10000000-0000-0000-0000-0000000000${String(n).padStart(2, '0')}`;
 const [ADMIN, MATH_T, HOMEROOM, PARENT, KID, OTHER_HOME] = [1, 2, 3, 4, 5, 6].map(user);
 const [YEAR, C1, C7, T1, T2] = [1, 2, 3, 4, 5].map(row);
 const [S1, S2, S3, S7] = [21, 22, 23, 24].map(row);
 let db;
+const { as, call } = users(() => db);
 let ids;
 
 before(async () => {
-  db = await PGlite.create();
-  await db.exec(`create schema neon_auth;
-    create table neon_auth."user" (id uuid primary key, email text unique, name text,
-      role text not null default 'user', banned boolean not null default false);`);
-  const folder = join(root, 'supabase/migrations');
-  for (const file of readdirSync(folder).sort()) await db.exec(readFileSync(join(folder, file), 'utf8'));
-  await db.exec(readFileSync(join(root, 'supabase/seed.sql'), 'utf8'));
+  db = await createDb();
   const find = async (table, code) => (await db.query(`select id from ${table} where code = $1`, [code])).rows[0].id;
   ids = { g1: await find('levels', 'G1'), g7: await find('levels', 'G7'), common: await find('tracks', 'COMMON') };
   for (const code of ['MATH', 'KHM', 'SCI', 'PHY']) ids[code] = await find('subjects', code);
@@ -53,28 +44,6 @@ before(async () => {
 });
 after(() => db?.close());
 
-async function as(userId, work) {
-  await db.exec('begin; set local role app_api;');
-  try {
-    await db.query(`select set_config('app.user_id', $1, true)`, [userId]);
-    const result = await work();
-    await db.exec('commit');
-    return result;
-  } catch (err) {
-    await db.exec('rollback');
-    throw toApiError(err) ?? err;
-  }
-}
-function call(userId, method, path, body = {}) {
-  const route = findRoute(method, path);
-  assert.ok(route, `${method} ${path} exists`);
-  return as(userId, () => route.handler(db, { params: route.params, body }));
-}
-const refuses = (promise, code, rows) => assert.rejects(promise, (err) => {
-  assert.equal(err.code, code, err.message);
-  if (rows) assert.deepEqual(err.rows, rows);
-  return true;
-});
 const path = (subject, term, month) => `/classes/${C1}/scores/${ids[subject]}/${term}${month ? `/${month}` : ''}`;
 // values: { student: 8 } or { student: 'absent' }. Math is out of 50, so 8 is entered as 40.
 async function enter(who, subject, term, month, values) {
@@ -167,8 +136,8 @@ test('pass compares the full number, not the rounded one', async () => {
 
 test('status: rules and history', async () => {
   const put = (score) => call(MATH_T, 'PUT', path('MATH', T1, 11), { scores: [{ student_id: S1, seen: null, ...score }] });
-  await refuses(put({ score: 5, status: 'absent' }), 'bad_score', [S1]);
-  await refuses(put({ score: null, status: 'sick' }), 'bad_score', [S1]);
+  await refusesRows(put({ score: 5, status: 'absent' }), 'bad_score', [S1]);
+  await refusesRows(put({ score: null, status: 'sick' }), 'bad_score', [S1]);
   const { rows } = await call(MATH_T, 'GET', path('MATH', T1, 10));
   assert.deepEqual(rows.map((r) => [r.score, r.status]), [[35, 'scored'], [null, 'exempt'], [25, 'scored']]);
   const history = await as(HOMEROOM, async () => (await db.query(`select a.old_value::float8 o, a.new_value::float8 n, a.old_status os, a.new_status ns

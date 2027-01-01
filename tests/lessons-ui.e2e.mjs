@@ -125,7 +125,7 @@ try {
   await adminPage.evaluate(() => { location.hash = 'lessons'; });
   await adminPage.waitForFunction(() => document.querySelector('#lesson-level')?.options.length > 15);
   check('admin: can choose every level', true);
-  await adminPage.select('#lesson-level', await adminPage.$eval('#lesson-level', (e) => [...e.options].find((o) => o.textContent === 'មត្តេយ្យ ថ្នាក់ទី១').value));
+  await adminPage.select('#lesson-level', await adminPage.$eval('#lesson-level', (e) => [...e.options].find((o) => o.textContent === 'មត្តេយ្យកម្រិតទី១').value));
   await calm(adminPage);
 
   // Teacher writes a draft

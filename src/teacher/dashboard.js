@@ -1,21 +1,20 @@
 // Dashboard of a teacher: the hours of today, and what is still to do in the own classes.
 // Only counted numbers, nothing is estimated.
 import { apiGet } from '../api.js';
-import { el, day, levelTrackName, nameOf, num, t } from '../admin/ui.js';
-import { daysChart, percentOf, tile } from '../dashboard-parts.js';
-import { hoursOf } from '../week.js';
-import * as assignments from './assignments.js';
-import * as attendance from './attendance.js';
-import * as scores from './scores.js';
+import { el, day, levelOfRow, nameOf, num, t } from '../ui/index.js';
+import { daysChart, percentOf, tile } from '../shared/dashboard-parts.js';
+import { hoursOf } from '../shared/week.js';
+import * as assignments from '../pages/assignments.js';
+import * as attendance from '../pages/attendance.js';
+import * as scores from '../pages/scores.js';
 import * as students from './students.js';
-import * as timetable from './timetable.js';
+import * as timetable from '../pages/timetable.js';
 
 export const wide = true;
 let data = null;
 export async function load() { data = await apiGet('/dashboard/teacher'); }
 
 const sum = (list, value) => list.reduce((n, x) => n + value(x), 0);
-const levelOf = (c) => levelTrackName({ name_km: c.level_km, name_en: c.level_en }, { code: c.track_code, name_km: c.track_km, name_en: c.track_en });
 const link = (page, open, ...words) => el('a', { href: `#${page}`, onclick: open }, ...words);
 
 const waiting = (c) => sum(c.to_mark, (w) => w.n);
@@ -65,7 +64,7 @@ function classTable() {
       el('thead', {}, el('tr', {}, heads.map((k) => el('th', { scope: 'col' }, t(k))))),
       el('tbody', {}, classes.map((c) => el('tr', {},
         el('th', { scope: 'row' }, link('students', () => students.showClass(c.id), c.name), c.is_homeroom && ` (${t('is_homeroom')})`),
-        el('td', {}, levelOf(c)), el('td', {}, num(c.students)), el('td', {}, taken(c)),
+        el('td', {}, levelOfRow(c)), el('td', {}, num(c.students)), el('td', {}, taken(c)),
         year.test_month && el('td', {}, tested(c)), el('td', {}, work(c))))))));
 }
 

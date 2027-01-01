@@ -7,15 +7,11 @@
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
+import { migrations as files, seed as readSeed } from './helpers/database.mjs';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const migrations = readdirSync(join(root, 'supabase/migrations')).sort()
-  .map((file) => readFileSync(join(root, 'supabase/migrations', file), 'utf8'));
-const seed = readFileSync(join(root, 'supabase/seed.sql'), 'utf8');
+const migrations = files().map((file) => file.text);
+const seed = readSeed();
 
 // Made-up test users. No real people.
 const ADMIN = '00000000-0000-0000-0000-000000000001';

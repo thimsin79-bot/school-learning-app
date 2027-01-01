@@ -1,9 +1,9 @@
 // Dashboard: the school today at a glance. Only counted numbers, nothing is estimated.
 import { apiGet } from '../api.js';
-import * as attendance from '../teacher/attendance.js';
-import { daysChart, percentOf, tile } from '../dashboard-parts.js';
+import * as attendance from '../pages/attendance.js';
+import { daysChart, percentOf, tile } from '../shared/dashboard-parts.js';
 import * as students from './students.js';
-import { app, button, byId, day, el, levelTrackName, num, t } from './ui.js';
+import { app, button, byId, day, el, levelOfRow, num, t } from '../ui/index.js';
 
 export const needsYear = true;
 export const wide = true;
@@ -13,7 +13,6 @@ export async function load() { data = await apiGet('/dashboard'); }
 const sum = (list, key) => list.reduce((n, x) => n + x[key], 0);
 const cameOf = (c) => c.present + c.late;
 const markedOf = (c) => cameOf(c) + c.permission + c.absent;
-const levelOf = (c) => levelTrackName({ name_km: c.level_km, name_en: c.level_en }, { code: c.track_code, name_km: c.track_km, name_en: c.track_en });
 
 // What still needs work: only lines with something to do.
 function todo() {
@@ -35,7 +34,7 @@ function todo() {
 
 function levelBars() {
   const levels = [...new Map(data.classes.map((c) => [`${c.level_id}|${c.track_id}`, c])).entries()]
-    .map(([key, c]) => ({ name: levelOf(c), students: sum(data.classes.filter((x) => `${x.level_id}|${x.track_id}` === key), 'students') }));
+    .map(([key, c]) => ({ name: levelOfRow(c), students: sum(data.classes.filter((x) => `${x.level_id}|${x.track_id}` === key), 'students') }));
   const most = Math.max(1, ...levels.map((l) => l.students));
   return el('section', { class: 'card' }, el('h3', {}, t('students_by_level')),
     el('ul', { class: 'bars' }, levels.map((l) => el('li', {}, el('span', {}, l.name),
@@ -54,7 +53,7 @@ function classTable() {
       el('tbody', {}, classes.map((c) => el('tr', {},
         el('th', { scope: 'row' }, c.students && year.in_year
           ? el('a', { href: '#attendance', onclick: () => attendance.showClass(c.id) }, c.name) : c.name),
-        el('td', {}, levelOf(c)), el('td', {}, num(c.students)), el('td', {}, isTaken(c)),
+        el('td', {}, levelOfRow(c)), el('td', {}, num(c.students)), el('td', {}, isTaken(c)),
         year.test_month && el('td', {}, c.has_scores ? num(c.subjects_done) : '–'),
         el('td', {}, t(c.has_homeroom ? 'has_one' : 'missing_one'))))))));
 }
