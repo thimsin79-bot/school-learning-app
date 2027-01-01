@@ -446,6 +446,7 @@ form:has([name='role']):not(:has([name='role'][value='teacher']:checked)) .stage
 /* The layout of the school's list in the colours of the app. */
 .students { min-width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.875rem; line-height: 1.5; }
 .students :is(th, td) { padding: 0.25rem 0.5rem; border: solid var(--rule); border-width: 0 1px 1px 0; background: var(--page); text-align: center; vertical-align: middle; white-space: nowrap; font-weight: 400; }
+.students tbody { font-family: 'Battambang', 'Noto Sans Khmer', sans-serif; }
 .students thead { position: sticky; top: 0; z-index: 2; }
 .students thead th { background: var(--field); color: var(--uniform); font-weight: 600; }
 .students thead .group { background: var(--tint); }
