@@ -1,7 +1,7 @@
 // Students of the school: list, add, edit, link parents, import from CSV.
 import { api, apiGet } from '../api.js';
 import { decodeFile, readStudents, TEMPLATE } from '../csv.js';
-import { addCopyButton, codeField, detailFields, drawStudents, personFields, splitDetails } from '../shared/roster.js';
+import { addCopyButton, codeField, detailFields, drawNotice, drawStudents, personFields, splitDetails } from '../shared/roster.js';
 import { printRoster } from '../shared/print.js';
 import { app, button, byId, canLeave, day, el, errorKey, form, levelTracks, num, pick, remove, save, select, t, userOption, usersWithRole } from '../ui/index.js';
 
@@ -12,6 +12,7 @@ let classes = [];
 let filter = 'all'; // all, none, a class id, or "levelId|trackId"
 let search = '';
 let mode = { type: 'students' }; // students, add, edit { id }, import { classId, rows, report }
+let lastClass = null; // the class of the student added last
 let toImport = false;
 let listPlace = [0, 0]; // how far the page and the table were scrolled when a student was opened
 const table = () => document.querySelector('.student-box');
@@ -33,7 +34,9 @@ function openForm(next) {
 }
 function closeForm() {
   pick(() => setMode({ type: 'students' }));
-  if (isForm()) return;
+  if (!isForm()) toListPlace();
+}
+function toListPlace() {
   window.scrollTo(0, listPlace[0]);
   table()?.scrollTo(0, listPlace[1]);
 }
@@ -122,7 +125,7 @@ function renderStudents(left, panel) {
     ].filter(Boolean),
     onPick: (s) => openForm({ type: 'edit', id: s.id }),
   });
-  if (app.notice) left.prepend(el('p', { class: 'result', role: 'status' }, t(app.notice.key))); // after deleting a student
+  drawNotice(left);
 }
 
 const levelOf = (c) => levelTracks().find((p) => p.value === placeKey(c))?.label ?? '';
@@ -130,7 +133,7 @@ const levelOf = (c) => levelTracks().find((p) => p.value === placeKey(c))?.label
 // or the only class of the chosen level.
 function newClass() {
   const ofLevel = classes.filter((c) => placeKey(c) === filter);
-  return byId(classes, mode.classId)?.id ?? byId(classes, filter)?.id ?? (ofLevel.length === 1 ? ofLevel[0].id : '');
+  return byId(classes, lastClass)?.id ?? byId(classes, filter)?.id ?? (ofLevel.length === 1 ? ofLevel[0].id : '');
 }
 
 function renderForm(left, panel) {
@@ -154,12 +157,13 @@ function renderForm(left, panel) {
     onSubmit: async (v) => {
       const ok = await save(async () => {
         await api(s ? 'PUT' : 'POST', s ? `/students/${s.id}` : '/students', { ...splitDetails(v), academic_year_id: app.yearId });
-        if (!s) mode.classId = v.class_id; // the next student is often of the same class
+        if (!s) lastClass = v.class_id; // the next student is often of the same class
+        setMode({ type: 'students' }); // saved: back to the list
         return v.full_name_km;
       });
-      if (ok && !s) { // an empty form is ready for the next student
-        window.scrollTo(0, 0);
-        document.getElementById('f-student_code')?.focus({ preventScroll: true });
+      if (ok) {
+        toListPlace();
+        if (window.history.state?.form) window.history.back();
       }
       return ok;
     },

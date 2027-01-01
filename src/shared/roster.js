@@ -1,5 +1,5 @@
 // The school's student list: the boxes of its form, and the table on screen and on paper.
-import { button, day, el, num, people, t } from '../ui/index.js';
+import { app, button, day, el, num, people, t } from '../ui/index.js';
 import { addPlaces } from './address-lists.js';
 import { DETAIL_GROUPS, DETAILS, isPhone } from '../student-fields.js';
 
@@ -113,6 +113,13 @@ function studentRow(s, i, { withFamily, selected, onPick }) {
     cell(SCREEN_CELLS.date(s.birth_date), 'figures'),
     cell(s.class_name ?? t('no_class')),
     withFamily && detailCells(s.details, SCREEN_CELLS));
+}
+
+// Above the list, after a student was saved or deleted.
+export function drawNotice(left) {
+  if (!app.notice) return;
+  const { key, detail } = app.notice;
+  left.prepend(el('p', { class: 'result', role: 'status' }, t(key), detail && el('strong', {}, ` ${detail}`)));
 }
 
 // students: with class_name. withFamily: false for a teacher who may not see the details.

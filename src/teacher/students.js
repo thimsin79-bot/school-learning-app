@@ -1,7 +1,7 @@
 // The students in the teacher's classes this year. Read only, except for the
 // homeroom teacher, who manages the students of the class.
 import { api, apiGet } from '../api.js';
-import { addCopyButton, codeField, detailFields, drawStudents, personFields, splitDetails } from '../shared/roster.js';
+import { addCopyButton, codeField, detailFields, drawNotice, drawStudents, personFields, splitDetails } from '../shared/roster.js';
 import { printRoster } from '../shared/print.js';
 import { app, button, byId, day, el, form, nameOf, pick, remove, save, select, t } from '../ui/index.js';
 
@@ -46,6 +46,7 @@ function edit(panel, s) {
     onSubmit: (values) => save(async () => {
       const v = splitDetails(values);
       await (s ? api('PUT', `/classes/${s.class_id}/students/${s.id}`, v) : api('POST', `/classes/${v.class_id}/students`, v));
+      show(null); // saved: back to the list
       return v.full_name_km;
     }),
   })));
@@ -78,7 +79,7 @@ function renderTable(left, panel) {
     groups.length > 0 && button('print_students', () => printRoster(groups))].filter(Boolean),
     onPick: (s) => pick(() => show(s.id)),
   });
-  if (app.notice) left.prepend(el('p', { class: 'result', role: 'status' }, t(app.notice.key)));
+  drawNotice(left);
 }
 
 export function render(left, panel) {
