@@ -1,7 +1,7 @@
-Khmer OS Muol Light, Copyright 2007 Danh Hong (http://www.khmeros.info).
+Khmer M1, Copyright 2007 LIM Sovanvichet.
 Free software under the GNU Lesser General Public License, version 2.1 or later.
-khmer-os-muol-light.woff2 is the original KhmerOSmuollight.ttf, version 1.00, reduced to
-the Khmer letters and compressed on 2027-01-01. The licence follows.
+khmer-m1.woff2 is the original "khmer M1.volt.ttf", version 1.0, reduced to the Khmer
+letters and compressed on 2027-01-01. The licence follows.
 
                   GNU LESSER GENERAL PUBLIC LICENSE
                        Version 2.1, February 1999

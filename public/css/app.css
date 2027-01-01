@@ -50,9 +50,8 @@ h1, h2 {
 }
 /* Titles, menu and table headings on screen. The font has one weight, so never bold. */
 @media screen {
-  :lang(km) :is(h1, h2, .tabs a, .levels > summary, .students thead th) { font-family: 'Khmer OS Muol Light', 'Noto Sans Khmer', sans-serif; font-weight: 400; line-height: 1.9; }
-  :lang(km) :is(.tabs a, .levels > summary) { font-size: 0.875rem; }
-  :lang(km) .students thead th { font-size: 0.75rem; }
+  :lang(km) :is(h1, h2, .tabs a, .levels > summary, .students thead th) { font-family: 'Khmer M1', 'Noto Sans Khmer', sans-serif; font-weight: 400; line-height: 1.9; }
+  :lang(km) :is(.bar h1, .register-head h2, .create h2, .tabs a, .levels > summary, .students thead th) { font-size: 12pt; }
 }
 h1 { font-size: 1.0625rem; }
 h2 { font-size: 1.1875rem; color: var(--uniform); }
