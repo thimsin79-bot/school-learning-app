@@ -21,3 +21,11 @@
   font-display: swap;
   unicode-range: U+1780-17FF, U+200B-200D, U+25CC;
 }
+/* Khmer OS Muol Light: titles, menu and table headings on screen. Khmer letters only. */
+@font-face {
+  font-family: 'Khmer OS Muol Light';
+  src: url('../fonts/khmer-os-muol-light.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+1780-17FF, U+200B-200D, U+25CC;
+}
