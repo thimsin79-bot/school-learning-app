@@ -1,9 +1,9 @@
 // The students in the teacher's classes this year. Read only, except for the
 // homeroom teacher, who manages the students of the class.
 import { api, apiGet } from '../api.js';
-import { addCopyButton, codeField, detailFields, drawRoster, personFields, splitDetails } from '../shared/roster.js';
+import { addCopyButton, codeField, detailFields, drawStudents, personFields, splitDetails } from '../shared/roster.js';
 import { printRoster } from '../shared/print.js';
-import { app, button, byId, day, el, form, nameOf, people, pick, register, remove, save, select, t } from '../ui/index.js';
+import { app, button, byId, day, el, form, nameOf, pick, remove, save, select, t } from '../ui/index.js';
 
 let students = [];
 let search = '';
@@ -11,21 +11,24 @@ let filter = 'all'; // all, or a class id
 let selected = null;
 let own = []; // classes where this teacher is the homeroom teacher
 let adding = false;
-export let wide = false; // the full list of the homeroom class is open
+export const wide = true; // the table and the form are separate pages, each over the whole width
 
 export async function load() {
   [students, own] = await Promise.all([apiGet('/students'), apiGet('/homeroom/classes')]);
   if (!students.some((s) => s.class_id === filter)) filter = 'all';
-  if (!own.length) { adding = false; wide = false; }
+  if (!own.length) adding = false;
 }
 // Used by the main menu.
 export function showClass(id) {
   filter = id;
   search = '';
-  selected = null;
-  adding = false;
+  show(null);
 }
-export function enter() { wide = false; }
+function show(id, isNew = false) {
+  selected = id;
+  adding = isNew;
+}
+export function enter() { show(null); } // the tab opens the table
 
 // Add a student, or change the names, sex and birth date. The code and the
 // login account belong to the admin.
@@ -54,40 +57,33 @@ function edit(panel, s) {
     }), 'danger'));
 }
 
-// Every column of the school's list. Family details are only for the homeroom teacher.
-function renderList(left, panel) {
+const byClass = (a, b) => (a.class_name ?? '').localeCompare(b.class_name ?? '', 'km', { numeric: true }) || a.student_code.localeCompare(b.student_code, 'en', { numeric: true });
+
+// The table over the whole width. Family details come only for the homeroom class.
+function renderTable(left, panel) {
   panel.hidden = true;
-  const groups = own.map((c) => ({ name: `${t('class')} ${c.name}`, students: students.filter((s) => s.class_id === c.id) }))
-    .filter((g) => g.students.length).map((g) => ({ ...g, year: g.students[0].year_name }));
-  drawRoster(left, {
-    groups,
-    tools: [groups.length > 0 && button('print_students', () => printRoster(groups)), button('back_to_students', () => pick(() => { wide = false; }))].filter(Boolean),
-    onPick: (s) => pick(() => { wide = false; adding = false; selected = s.id; }),
+  const classes = [...new Map([...students].sort(byClass).filter((s) => s.class_id).map((s) => [s.class_id, s.class_name]))];
+  const groups = own.map((c) => ({ id: c.id, name: `${t('class')} ${c.name}`, students: students.filter((s) => s.class_id === c.id) }))
+    .filter((g) => g.students.length && (filter === 'all' || filter === g.id)).map((g) => ({ ...g, year: g.students[0].year_name }));
+  const shown = students.filter((s) => filter === 'all' || s.class_id === filter).sort(byClass);
+  drawStudents(left, {
+    title: t('students_teacher'),
+    students: shown,
+    withFamily: shown.some((s) => s.can_manage),
+    empty: t('empty_teacher'),
+    search: { value: search, onChange: (value) => { search = value; } },
+    tools: [select({ id: 'class-filter', 'aria-label': t('class'), onchange: (e) => { filter = e.target.value; app.redraw(); } },
+      [['all', t('all_classes')], ...classes], filter),
+    own.length > 0 && button('add_student', () => pick(() => show(null, true))),
+    groups.length > 0 && button('print_students', () => printRoster(groups))].filter(Boolean),
+    onPick: (s) => pick(() => show(s.id)),
   });
+  if (app.notice) left.prepend(el('p', { class: 'result', role: 'status' }, t(app.notice.key)));
 }
 
 export function render(left, panel) {
-  if (wide) { renderList(left, panel); return; }
-  const classes = [...new Map(students.filter((s) => s.class_id).map((s) => [s.class_id, s.class_name]))]
-    .sort((a, b) => a[1].localeCompare(b[1], 'km', { numeric: true }));
-  left.append(...register({
-    title: t('students_teacher'),
-    unit: people,
-    empty: t('empty_teacher'),
-    search: { value: search, onChange: (value) => { search = value; } },
-    tools: [select({ id: 'class-filter', 'aria-label': t('class'), onchange: (e) => { filter = e.target.value; selected = null; app.redraw(); } },
-      [['all', t('all_classes')], ...classes], filter),
-    own.length > 0 && button('add_student', () => pick(() => { adding = true; selected = null; })),
-    own.length > 0 && button('student_list', () => pick(() => { wide = true; }))].filter(Boolean),
-    items: students.filter((s) => filter === 'all' || s.class_id === filter).map((s) => ({
-      title: nameOf(s),
-      note: s.class_name ? `${t('class')} ${s.class_name}` : t('no_class'),
-      code: s.student_code,
-      words: `${s.full_name_km} ${s.full_name_en ?? ''}`,
-      selected: s.id === selected,
-      onPick: () => pick(() => { selected = s.id; adding = false; }),
-    })),
-  }).filter(Boolean));
+  if (!adding && !byId(students, selected)) { renderTable(left, panel); return; }
+  left.append(el('div', { class: 'tools' }, button('back_to_students', () => pick(() => show(null)))));
 
   const s = byId(students, selected);
   panel.hidden = !s && !adding;

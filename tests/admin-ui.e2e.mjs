@@ -95,7 +95,7 @@ const layout = async (name) => {
     const found = await page.evaluate(() => {
       const wide = document.documentElement.scrollWidth > document.documentElement.clientWidth;
       const seen = [...document.querySelectorAll('body *')].filter((e) => e.getClientRects().length);
-      const out = seen.filter((e) => !e.closest('.tabs, .roster') && (e.getBoundingClientRect().right > document.documentElement.clientWidth + 1 || e.getBoundingClientRect().left < -1));
+      const out = seen.filter((e) => !e.closest('.tabs, .students') && (e.getBoundingClientRect().right > document.documentElement.clientWidth + 1 || e.getBoundingClientRect().left < -1));
       const small = seen.filter((e) => e.matches('button, .tabs a, select, input:not([type=radio]):not([type=checkbox])') && e.getBoundingClientRect().height < (innerWidth >= 960 ? 33.5 : 43.5)); // smaller for a mouse
       const cut = seen.filter((e) => e.matches('button, h2, h3, label, .tag') && e.scrollWidth > e.clientWidth + 1 && e.clientWidth);
       const tell = (list) => list.slice(0, 3).map((e) => `${e.tagName}.${e.className} ${e.textContent.slice(0, 20)}`);
@@ -249,20 +249,17 @@ try {
   await layout('student form with details');
   await shot('student-form');
   await press('ត្រឡប់ទៅបញ្ជីសិស្ស');
-  await page.waitForSelector('#list input[type=search]');
-  await press('បញ្ជីឈ្មោះសិស្ស', '#list');
-  await page.waitForSelector('.roster');
-  const lists = await page.$$eval('.roster', (l) => l.map((e) => e.tBodies[0].rows.length));
-  check('list: every student of the class, in one table', lists.includes(30), lists);
+  await page.waitForSelector('.students');
+  const listed = await page.$eval('.students', (e) => e.tBodies[0].rows.length);
+  check('list: every student, in one table', listed >= 30, listed);
   await layout('student list');
   await shot('student-list');
-  await page.evaluate(() => { [...document.querySelectorAll('.roster button')].find((b) => b.closest('tr').textContent.includes('PGT-007')).click(); });
+  await page.evaluate(() => { [...document.querySelectorAll('.students button')].find((b) => b.closest('tr').textContent.includes('PGT-007')).click(); });
   await page.waitForSelector('#panel [name=student_code]');
   check('list: a name opens the student', await page.$eval('#panel [name=student_code]', (e) => e.value) === 'PGT-007');
 
   await press('ត្រឡប់ទៅបញ្ជីសិស្ស');
-  await page.waitForSelector('.roster');
-  await press('ត្រឡប់ទៅបញ្ជីសិស្ស');
+  await page.waitForSelector('.students');
   await press('បន្ថែមសិស្ស', '#list');
   await set('student_code', 'PGT-007'); await set('full_name_km', 'ក');
   check('students: duplicate code is refused', (await submit()).error);

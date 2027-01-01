@@ -94,7 +94,7 @@ async function layout(page, name) {
     await page.setViewport({ width: w, height: h });
     const found = await page.evaluate(() => {
       const width = document.documentElement.clientWidth;
-      const seen = [...document.querySelectorAll('body *')].filter((e) => e.getClientRects().length && !e.closest('.tabs, thead, .averages table, .roster'));
+      const seen = [...document.querySelectorAll('body *')].filter((e) => e.getClientRects().length && !e.closest('.tabs, thead, .averages table, .students'));
       const tell = (list) => list.slice(0, 3).map((e) => `${e.tagName}.${e.className} ${e.textContent.slice(0, 20)}`);
       const out = seen.filter((e) => e.getBoundingClientRect().right > width + 1 || e.getBoundingClientRect().left < -1);
       const small = seen.filter((e) => e.matches('button, select, .score input, .mark input') && e.getBoundingClientRect().height < 43.5);
@@ -153,7 +153,7 @@ try {
   await admin.click('#panel .main');
   check('max: 0 is marked in red', await admin.waitForSelector('[data-field=max_score] .field-error').then(() => true, () => false));
   await setMax('20');
-  check('max: admin sets 20', !(await saved(admin)).error && await admin.waitForFunction(() => [...document.querySelectorAll('#list li')].some((l) => l.textContent.includes('MATH') && l.textContent.includes('២០'))).then(() => true, () => false));
+  check('max: admin sets 20', !(await saved(admin)).error && await admin.waitForFunction(() => [...document.querySelectorAll('#list tbody tr')].some((l) => l.textContent.includes('MATH') && l.textContent.includes('២០'))).then(() => true, () => false));
   await layout(admin, 'admin subjects');
 
   // Teacher enters scores
@@ -479,8 +479,7 @@ try {
     select id, 'ភូមិតេស្ត', 'ឃុំតេស្ត', 'ស្រុកតេស្ត', 'ខេត្តតេស្ត', 'តេស្ត ឪពុក', 'មន្ត្រី', 'តេស្ត ម្ដាយ', 'លក់ដូរ', 'ភូមិតេស្ត', 'ឃុំតេស្ត', 'ស្រុកតេស្ត', 'ខេត្តតេស្ត', 'សាលាតេស្ត', 'KA1',
       '2022-10-17', '2026-10-17', '012000000', 'ពុំសូវមានភាពក្លាហាន' from students where student_code between 'PGS-01' and 'PGS-10' on conflict do nothing`);
   await go(home, 'students');
-  await home.evaluate(() => [...document.querySelectorAll('#list button')].find((b) => b.textContent === 'បញ្ជីឈ្មោះសិស្ស').click());
-  await home.waitForSelector('.roster');
+  await home.waitForSelector('.students');
   await layout(home, 'homeroom student list');
   await home.evaluate(() => { [...document.querySelectorAll('#list button')].find((b) => b.textContent === 'បញ្ជីឈ្មោះ PDF').id = 'print-students'; });
   const roster = await paper(home, '#print-students', 'student-list');
@@ -490,11 +489,11 @@ try {
     const { apiGet } = await import('/src/api.js');
     const all = await apiGet('/students');
     return all.length > 0 && all.every((s) => s.details === null);
-  }) && !(await math.$eval('#list', (e) => e.innerText)).includes('បញ្ជីឈ្មោះសិស្ស'));
-  await home.evaluate(() => { [...document.querySelectorAll('.roster button')].find((b) => b.closest('tr').textContent.includes('PGS-NEW')).click(); });
+  }) && !(await math.$eval('#list', (e) => e.innerText)).includes('លេខទូរស័ព្ទ'));
+  await home.evaluate(() => { [...document.querySelectorAll('.students button')].find((b) => b.closest('tr').textContent.includes('PGS-NEW')).click(); });
   await home.waitForSelector('#panel .danger');
   await home.click('#panel .danger');
-  await home.waitForFunction(() => ![...document.querySelectorAll('#list li')].some((l) => l.textContent.includes('PGS-NEW')));
+  await home.waitForFunction(() => ![...document.querySelectorAll('#list tbody tr')].some((l) => l.textContent.includes('PGS-NEW')));
   check('homeroom: takes the student out; the student is kept', (await db.query(`select e.status from enrollments e join students s on s.id = e.student_id where s.student_code = 'PGS-NEW'`)).rows[0]?.status === 'left');
 
   // Attendance: the homeroom teacher, today and an earlier day

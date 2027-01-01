@@ -51,7 +51,7 @@ form({
 | `place-picker.js` | Level and subject boxes above a list |
 | `address-lists.js` | Province, district, commune and village |
 | `picture.js` | A picture box that makes the picture small |
-| `roster.js` | Boxes of a student (`codeField`, `personFields`, `detailFields`) and the table of the student list |
+| `roster.js` | Boxes of a student (`codeField`, `personFields`, `detailFields`), the table on screen (`drawStudents`) and on paper (`rosterTable`) |
 | `profile-form.js` | Profile of a teacher |
 | `dashboard-parts.js` | Tiles and the attendance chart |
 | `week.js` | A week of the timetable |

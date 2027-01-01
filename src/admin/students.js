@@ -1,9 +1,9 @@
 // Students of the school: list, add, edit, link parents, import from CSV.
 import { api, apiGet } from '../api.js';
 import { decodeFile, readStudents, TEMPLATE } from '../csv.js';
-import { addCopyButton, codeField, detailFields, drawRoster, personFields, splitDetails } from '../shared/roster.js';
+import { addCopyButton, codeField, detailFields, drawStudents, personFields, splitDetails } from '../shared/roster.js';
 import { printRoster } from '../shared/print.js';
-import { app, button, byId, canLeave, day, el, errorKey, form, levelTracks, nameOf, num, people, pick, register, remove, save, select, t, userOption, usersWithRole } from '../ui/index.js';
+import { app, button, byId, canLeave, day, el, errorKey, form, levelTracks, num, pick, remove, save, select, t, userOption, usersWithRole } from '../ui/index.js';
 
 export const needsYear = true;
 export let wide = true; // the list and the form are separate pages, each over the whole width
@@ -11,9 +11,10 @@ let students = [];
 let classes = [];
 let filter = 'all'; // all, none, a class id, or "levelId|trackId"
 let search = '';
-let mode = { type: 'students' }; // students, add, edit { id, from }, list, import { classId, rows, report }
+let mode = { type: 'students' }; // students, add, edit { id }, import { classId, rows, report }
 let toImport = false;
-let listPlace = 0; // how far the list was scrolled when a student was opened
+let listPlace = [0, 0]; // how far the page and the table were scrolled when a student was opened
+const table = () => document.querySelector('.student-box');
 
 function setMode(next) {
   mode = next;
@@ -24,15 +25,17 @@ const isForm = () => mode.type === 'add' || mode.type === 'edit';
 // The form is a page of its own, so the Back button of the browser leads to the list.
 function openForm(next) {
   pick(() => {
-    listPlace = window.scrollY;
-    setMode({ ...next, from: mode.type });
+    listPlace = [window.scrollY, table()?.scrollTop ?? 0];
+    setMode(next);
     window.history.pushState({ form: true }, '');
   });
   window.scrollTo(0, 0);
 }
 function closeForm() {
-  pick(() => setMode({ type: mode.from ?? 'students' }));
-  if (!isForm()) window.scrollTo(0, listPlace);
+  pick(() => setMode({ type: 'students' }));
+  if (isForm()) return;
+  window.scrollTo(0, listPlace[0]);
+  table()?.scrollTo(0, listPlace[1]);
 }
 // The button asks and closes at once; going back only tidies the browser's history.
 function leaveForm() {
@@ -81,7 +84,6 @@ export function enter() {
 
 export function render(left, panel) {
   if (mode.type === 'import') renderImport(left, panel);
-  else if (mode.type === 'list') renderList(left, panel);
   else if (isForm()) renderForm(left, panel);
   else renderStudents(left, panel);
 }
@@ -98,43 +100,28 @@ const levelOptions = () => levelTracks().filter((p) => classes.some((c) => place
 const classChooser = () => select({ 'aria-label': t('class'), onchange: (e) => { filter = e.target.value; app.redraw(); } },
   [['all', t('all_classes')], ['none', t('no_class')], ...levelOptions(), ...classOptions()], filter);
 
-// Every column of the school's list, one table for each class.
-function renderList(left, panel) {
-  panel.hidden = true;
-  const shown = inFilter();
-  const year = byId(app.setup.years, app.yearId).name;
-  const groups = [...classes, { id: null, name: t('no_class') }]
-    .map((c) => ({ name: c.id ? `${t('class')} ${c.name}` : c.name, year, students: shown.filter((s) => (s.class_id ?? null) === c.id) }))
-    .filter((g) => g.students.length);
-  drawRoster(left, {
-    groups,
-    tools: [classChooser(), groups.length > 0 && button('print_students', () => printRoster(groups)), button('back_to_students', () => pick(() => setMode({ type: 'students' })))].filter(Boolean),
-    onPick: (s) => openForm({ type: 'edit', id: s.id }),
-  });
-}
-
+// The whole list in one table: by class, then by student ID.
 function renderStudents(left, panel) {
   panel.hidden = true;
   const shown = inFilter();
-  left.append(...register({
+  const groups = [...classes, { id: null, name: t('no_class') }]
+    .map((c) => ({ id: c.id, name: c.name, students: shown.filter((s) => (s.class_id ?? null) === c.id) }))
+    .filter((g) => g.students.length);
+  const year = byId(app.setup.years, app.yearId).name;
+  drawStudents(left, {
     title: t('students'),
-    unit: people,
+    students: groups.flatMap((g) => g.students.map((s) => ({ ...s, class_name: g.id && g.name }))),
+    withFamily: true,
     empty: t('empty_admin'),
     search: { value: search, onChange: (value) => { search = value; } },
     tools: [
       classChooser(),
       button('add_student', () => openForm({ type: 'add' })),
-      button('student_list', () => pick(() => setMode({ type: 'list' }))),
       button('import_students', () => pick(() => setMode({ type: 'import', classId: byId(classes, filter)?.id ?? '' }))),
-    ],
-    items: shown.map((s) => ({
-      title: nameOf(s),
-      note: byId(classes, s.class_id)?.name ?? t('no_class'),
-      code: s.student_code,
-      words: `${s.full_name_km} ${s.full_name_en ?? ''}`,
-      onPick: () => openForm({ type: 'edit', id: s.id }),
-    })),
-  }).filter(Boolean));
+      groups.length > 0 && button('print_students', () => printRoster(groups.map((g) => ({ year, students: g.students, name: g.id ? `${t('class')} ${g.name}` : g.name })))),
+    ].filter(Boolean),
+    onPick: (s) => openForm({ type: 'edit', id: s.id }),
+  });
   if (app.notice) left.prepend(el('p', { class: 'result', role: 'status' }, t(app.notice.key))); // after deleting a student
 }
 
