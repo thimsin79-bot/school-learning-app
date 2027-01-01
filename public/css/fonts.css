@@ -21,7 +21,7 @@
   font-display: swap;
   unicode-range: U+1780-17FF, U+200B-200D, U+25CC;
 }
-/* Khmer M1: titles, menu and table headings on screen. Khmer letters only. */
+/* Khmer M1: titles and table headings on screen. Khmer letters only. */
 @font-face {
   font-family: 'Khmer M1';
   src: url('../fonts/khmer-m1.woff2') format('woff2');
@@ -29,7 +29,8 @@
   font-display: swap;
   unicode-range: U+1780-17FF, U+200B-200D, U+25CC;
 }
-/* Battambang, the free release of Khmer OS Battambang: the rows of the student table.
+/* Battambang, the free release of Khmer OS Battambang: the sidebar and the rows of the
+   student table.
    size-adjust: as large as Khmer OS Battambang. Khmer letters only. */
 @font-face {
   font-family: 'Battambang';
