@@ -1,0 +1,107 @@
+// Monthly scores of all subjects at once: the real API handlers on PGlite with RLS on.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createDb, refuses, refusesRows, users } from './helpers/database.mjs';
+
+const user = (n) => `00000000-0000-0000-0000-00000000000${n}`;
+const row = (n) => `10000000-0000-0000-0000-0000000000${String(n).padStart(2, '0')}`;
+const [ADMIN, MATH_T, KHM_T, HOMEROOM, PARENT, KID, BOTH] = [1, 2, 3, 4, 5, 6, 7].map(user);
+const [YEAR, OLD_YEAR, C7, CK, C_OLD, T1, T2, T_OLD] = [1, 2, 3, 4, 5, 6, 7, 8].map(row);
+const [S1, S2, S3, S_LEFT, S_K] = [21, 22, 23, 24, 25].map(row);
+let db;
+const { call } = users(() => db);
+let ids;
+
+before(async () => {
+  db = await createDb();
+  const find = async (table, code) => (await db.query(`select id from ${table} where code = $1`, [code])).rows[0].id;
+  ids = { g7: await find('levels', 'G7'), k1: await find('levels', 'K1'), common: await find('tracks', 'COMMON'),
+    math: await find('subjects', 'MATH'), khm: await find('subjects', 'KHM'), sci: await find('subjects', 'SCI'), phy: await find('subjects', 'PHY') };
+  await db.exec(`
+    insert into neon_auth."user" (id, email, name, role) values
+      ('${ADMIN}', '1', 'Admin', 'admin'), ('${MATH_T}', '2', 'Math', 'teacher'), ('${KHM_T}', '3', 'Khmer', 'teacher'),
+      ('${HOMEROOM}', '4', 'Homeroom', 'teacher'), ('${PARENT}', '5', 'Parent', 'parent'), ('${KID}', '6', 'Kid', 'student'),
+      ('${BOTH}', '7', 'Physics', 'teacher');
+    insert into teacher_stages (teacher_id, stage_id) select u.id, s.id from neon_auth."user" u, stages s where u.role = 'teacher';
+    insert into academic_years (id, name, start_date, end_date, is_current) values
+      ('${YEAR}', 'now', '2030-01-01', '2030-12-31', true), ('${OLD_YEAR}', 'before', '2029-01-01', '2029-12-31', false);
+    insert into terms (id, academic_year_id, semester, start_date, end_date, test_months) values
+      ('${T1}', '${YEAR}', 1, '2030-01-01', '2030-06-30', '{2,3}'), ('${T2}', '${YEAR}', 2, '2030-07-01', '2030-12-31', '{8}'),
+      ('${T_OLD}', '${OLD_YEAR}', 1, '2029-01-01', '2029-06-30', '{2}');
+    insert into level_subjects (academic_year_id, level_id, track_id, subject_id, hours_per_week)
+      select y.id, d.level_id, d.track_id, d.subject_id, d.hours_per_week from level_subjects d, academic_years y where d.academic_year_id is null;
+    insert into classes (id, academic_year_id, level_id, track_id, name, homeroom_teacher_id) values
+      ('${C7}', '${YEAR}', '${ids.g7}', '${ids.common}', '7A', '${HOMEROOM}'),
+      ('${CK}', '${YEAR}', '${ids.k1}', '${ids.common}', 'K1A', '${HOMEROOM}'),
+      ('${C_OLD}', '${OLD_YEAR}', '${ids.g7}', '${ids.common}', 'old 7A', null);
+    insert into class_teachers (class_id, subject_id, teacher_id) values
+      ('${C7}', '${ids.math}', '${MATH_T}'), ('${C7}', '${ids.khm}', '${KHM_T}'), ('${C7}', '${ids.phy}', '${BOTH}'),
+      ('${C_OLD}', '${ids.math}', '${MATH_T}');
+    insert into students (id, student_code, full_name_km, sex, birth_date, auth_user_id) values
+      ('${S1}', 'A', 'ក', 'F', '2017-02-03', '${KID}'), ('${S2}', 'B', 'ខ', null, null, null), ('${S3}', 'C', 'គ', null, null, null),
+      ('${S_LEFT}', 'D', 'ឃ', null, null, null), ('${S_K}', 'E', 'ង', null, null, null);
+    insert into student_guardians (student_id, parent_user_id) values ('${S1}', '${PARENT}');
+    insert into enrollments (student_id, class_id, academic_year_id, status) values
+      ('${S1}', '${C7}', '${YEAR}', 'active'), ('${S2}', '${C7}', '${YEAR}', 'active'), ('${S3}', '${C7}', '${YEAR}', 'active'),
+      ('${S_LEFT}', '${C7}', '${YEAR}', 'left'), ('${S_K}', '${CK}', '${YEAR}', 'active'), ('${S1}', '${C_OLD}', '${OLD_YEAR}', 'active');`);
+});
+after(() => db?.close());
+
+const path = (month = 2, klass = C7, term = T1) => `/classes/${klass}/month-scores/${term}/${month}`;
+const read = (who, ...where) => call(who, 'GET', path(...where));
+const mark = (student_id, subject_id, score, more = {}) => ({ student_id, subject_id, score, status: 'scored', seen: null, ...more });
+const put = (who, scores, more = {}) => call(who, 'PUT', path(), { scores, ...more });
+const count = async () => (await db.query('select count(*)::int as n from scores')).rows[0].n;
+
+test('who sees what: homeroom and admin all subjects, a teacher only their own, others nothing', async () => {
+  const math = await read(MATH_T);
+  assert.deepEqual([math.subjects.map((s) => [s.name_en, s.can_edit]), math.results], [[['Mathematics', true]], null]);
+  for (const who of [HOMEROOM, ADMIN]) {
+    const all = await read(who);
+    assert.ok(all.subjects.length > 8 && all.subjects.every((s) => s.can_edit));
+    assert.deepEqual(all.students.map((s) => s.student_code), ['A', 'B', 'C'], 'not the one who left');
+    assert.equal(all.results.length, 3);
+  }
+  for (const who of [PARENT, KID]) await refuses(read(who), 403, 'forbidden');
+  await refuses(read(HOMEROOM, 4), 400, 'no_test');
+  await refuses(read(HOMEROOM, 2, C7, T_OLD), 404, 'not_found');
+});
+
+test('several subjects are saved together, or none; wrong boxes are named', async () => {
+  await refusesRows(put(HOMEROOM, [mark(S1, ids.khm, 7), mark(S1, ids.math, 11)]), 'bad_score', [`${S1}|${ids.math}`]);
+  await refuses(put(MATH_T, [mark(S1, ids.math, 5), mark(S1, ids.khm, 5)]), 403, 'forbidden');
+  await refuses(put(KID, [mark(S1, ids.math, 10)]), 403, 'forbidden');
+  await refuses(put(HOMEROOM, []), 400, 'invalid');
+  await refuses(put(HOMEROOM, [{ student_id: S1, subject_id: 'x', score: 1 }]), 400, 'invalid');
+  await refuses(put(HOMEROOM, [null]), 400, 'invalid');
+  assert.equal(await count(), 0);
+  await put(HOMEROOM, [mark(S1, ids.khm, 7.5), mark(S1, ids.math, 0), mark(S2, ids.math, null, { status: 'absent' })]);
+  const { scores, results } = await read(HOMEROOM);
+  assert.deepEqual(scores.map((s) => [s.score, s.status]).sort(), [[0, 'scored'], [7.5, 'scored'], [null, 'absent']].sort());
+  assert.ok(results.every((r) => r.rank === null && r.missing > 0), 'no rank while scores are missing');
+  assert.deepEqual((await read(MATH_T)).scores.length, 2, 'the math teacher sees the math scores');
+  await refusesRows(put(MATH_T, [mark(S1, ids.math, 9)]), 'score_conflict', [`${S1}|${ids.math}`]);
+  assert.deepEqual((await read(HOMEROOM, 3)).scores, [], 'the next month is separate');
+});
+
+test('ranks: equal averages share a place; the same after locking; then a reason is needed', async () => {
+  const before = await read(HOMEROOM);
+  const seen = new Map(before.scores.map((s) => [`${s.student_id}|${s.subject_id}`, s.seen]));
+  const points = { [S1]: 8, [S2]: 8, [S3]: 6 };
+  await put(HOMEROOM, before.subjects.flatMap((x) => before.students.map((s) => mark(s.id, x.id, points[s.id], { seen: seen.get(`${s.id}|${x.id}`) ?? null }))));
+  const places = async (who) => (await read(who)).results?.map((r) => [r.student_id, r.average, r.rank]).sort() ?? null;
+  const wanted = [[S1, '8.00', 1], [S2, '8.00', 1], [S3, '6.00', 3]];
+  assert.deepEqual(await places(HOMEROOM), wanted);
+  const status = (value) => call(ADMIN, 'PUT', `/classes/${C7}/results`, { kind: 'month', term_id: T1, month: 2, status: value });
+  await status('locked');
+  assert.deepEqual([await places(HOMEROOM), await places(MATH_T)], [wanted, null]);
+  const locked = await read(HOMEROOM);
+  assert.ok(locked.locked && locked.subjects.every((s) => !s.can_edit));
+  const old = locked.scores.find((s) => s.student_id === S3 && s.subject_id === ids.math);
+  await refuses(put(HOMEROOM, [mark(S3, ids.math, 7, { seen: old.seen })]), 409, 'results_locked');
+  await refuses(put(ADMIN, [mark(S3, ids.math, 7, { seen: old.seen })]), 400, 'reason_missing');
+  await put(ADMIN, [mark(S3, ids.math, 7, { seen: old.seen })], { reason: 'typing mistake' });
+  assert.notEqual((await places(HOMEROOM))[2][1], '6.00', 'the saved average follows');
+  await status('published');
+  assert.equal((await places(MATH_T)).length, 3, 'a teacher of the class sees the published ranking');
+});

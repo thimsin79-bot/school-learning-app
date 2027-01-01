@@ -142,6 +142,19 @@ export async function print(kind, list, only) {
   await toPaper(pages, `${t(kind === 'list' ? 'score_list' : 'report_card')} ${report.class_name} ${list.period.label}${who}`);
 }
 
+// The places of a class in one monthly test, on a portrait page. rows: students in the
+// order of their rank, each with { result, total }.
+export const printRanking = (klass, period, status, rows) => toPaper(() => [el('section', { class: 'paper places' },
+  letterhead(),
+  el('h1', {}, `${t('class_ranking')} ${period.label}`),
+  el('p', { class: 'center' }, `${t('class')} ${klass.name}, ${t('year')} ${num(klass.year_name)}`),
+  draftMark(status),
+  el('table', {},
+    el('thead', {}, el('tr', {}, ['rank', 'student_code', 'full_name', 'sex', 'total_score', 'month_average', 'grade'].map((k) => el('th', { class: k === 'full_name' ? 'name' : null }, t(k))))),
+    el('tbody', {}, rows.map((s) => el('tr', {}, el('td', {}, s.result?.rank ? num(s.result.rank) : '–'), el('td', {}, s.student_code), el('td', { class: 'name' }, nameOf(s)),
+      el('td', {}, sexOf(s)), el('td', {}, s.total === null ? '–' : num(s.total)), el('td', {}, s.result?.average ? num(s.result.average) : '–'), el('td', {}, s.result?.grade ?? '–'))))))],
+`${t('class_ranking')} ${klass.name} ${period.label}`);
+
 // --- Follow-up book -------------------------------------------------------------
 // In the layout of the school: one month on each portrait sheet, each score written
 // under its word. Months without scores stay empty, to fill in by hand.

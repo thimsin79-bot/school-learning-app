@@ -2,6 +2,7 @@
 import { apiGet } from '../api.js';
 import * as assignments from '../pages/assignments.js';
 import * as attendance from '../pages/attendance.js';
+import * as monthScores from '../pages/month-scores.js';
 import * as results from '../pages/results.js';
 import * as scores from '../pages/scores.js';
 import * as timetable from '../pages/timetable.js';
@@ -48,7 +49,8 @@ function levelRow({ value, label, level }) {
       { page: 'assignments', open: withClass(assignments, thisYear && own[0]?.id) },
       { page: 'attendance', open: withClass(attendance, thisYear && own[0]?.id) },
       // Kindergarten has no number scores yet.
-      ...(level.code.startsWith('K') ? [] : [{ page: 'scores', open: withClass(scores, first(current.filter((c) => c.subjects.length))) }]),
+      ...(level.code.startsWith('K') ? [] : [{ page: 'month_scores', open: withClass(monthScores, first(current.filter((c) => c.subjects.length))) },
+        { page: 'scores', open: withClass(scores, first(current.filter((c) => c.subjects.length))) }]),
       { page: 'results', open: withClass(results, first(current.filter((c) => c.has_results))) },
       { page: 'promotion', open: own.length > 0 && (() => promotion.showLevel(value)) },
     ],

@@ -7,11 +7,11 @@ import { isUuid, optionalText } from '../core/validate.js';
 const MAX_ROWS = 500;
 const STATUSES = ['scored', 'absent', 'exempt'];
 // Exact to the microsecond, so a change by someone else is always noticed.
-const VERSION = `to_char(s.updated_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+export const VERSION = `to_char(s.updated_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
 // This year's classes of the signed-in teacher, with the subjects they may see.
 export const scoreClasses = (db) => many(db, `
-  select c.id, c.name, c.level_id, c.track_id, l.name_km as level_km, l.name_en as level_en,
+  select c.id, c.name, y.name as year_name, c.level_id, c.track_id, l.name_km as level_km, l.name_en as level_en,
     t.code as track_code, t.name_km as track_km, t.name_en as track_en,
     st.code as stage_code, st.name_km as stage_km, st.name_en as stage_en, exists (select 1 from public.result_periods r where r.class_id = c.id and r.status = 'published')
       or public.can_view_averages(c.id) as has_results,
@@ -38,7 +38,7 @@ export const scoreClasses = (db) => many(db, `
 
 // The sheet itself may not exist yet: it is made when the first score is saved.
 // month: a monthly test. Without it: the semester exam.
-async function findSheet(db, { id, subject, term, month = null }) {
+export async function findSheet(db, { id, subject, term, month = null }) {
   const sheet = await one(db, `
     select public.can_view_scores(c.id, $2) as can_view, public.can_enter_scores(c.id, $2) as can_edit, a.id,
            public.test_locked(c.id, t.id, $4::smallint) as locked, public.is_admin() as is_admin,
@@ -81,7 +81,7 @@ const isScore = ({ score: value, status }, max) => (value === null && STATUSES.i
 // body.scores: the changed rows { student_id, score, status, seen }. score null clears it.
 // status absent or exempt has no score; without a status it is 'scored'.
 // seen is the changed_at the page was showing. All rows are saved, or none.
-async function saveScores(db, { params, body }) {
+export async function saveScores(db, { params, body }) {
   const month = params.month ?? null;
   const rows = Array.isArray(body.scores) ? body.scores.map((r) => ({ status: 'scored', ...r })) : [];
   if (!rows.length || rows.length > MAX_ROWS

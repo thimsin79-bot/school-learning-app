@@ -738,5 +738,17 @@
   "err_year_not_later": "The new year must come after the old one.",
   "err_wrong_level": "That class is not the next level or the same level.",
   "err_already_placed": "This student already has a class in the new year. Please open the page again.",
-  "err_nothing_decided": "Choose at least one student."
+  "err_nothing_decided": "Choose at least one student.",
+  "month_scores": "Monthly scores",
+  "enter_scores": "Enter scores",
+  "score_report": "Score report",
+  "class_ranking": "Ranking",
+  "month_enter_hint": "A = absent, E = exempt. Empty = not entered yet, not 0. Press Enter to go to the next student.",
+  "report_own_subjects": "You see only your own subjects. Averages and ranks are shown once the results are published.",
+  "ranking_not_yet": "The ranking is shown once the results of this month are published.",
+  "ranking_missing": "There is no ranking yet, because some scores are not entered. Scores still missing:",
+  "ranking_hint": "Ordered by average, highest first. Equal averages share the same rank.",
+  "print_ranking": "Ranking PDF",
+  "no_months_year": "No month has a test yet. An admin chooses the months on the School years page.",
+  "month": "Month"
 }

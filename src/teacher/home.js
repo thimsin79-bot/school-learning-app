@@ -7,6 +7,7 @@ import { drawPage } from '../shared/menu.js';
 import { byId, levelTrackName, nameOf } from '../ui/index.js';
 import * as assignments from '../pages/assignments.js';
 import * as attendance from '../pages/attendance.js';
+import * as monthScores from '../pages/month-scores.js';
 import * as results from '../pages/results.js';
 import * as scores from '../pages/scores.js';
 import * as students from './students.js';
@@ -42,6 +43,7 @@ function classRow(c) {
       { page: 'quizzes', open: places.has(level) && (() => quizzes.showLevel(level)) },
       { page: 'assignments', open: byId(given, c.id) && (() => assignments.showClass(c.id)) },
       { page: 'attendance', open: byId(daily, c.id) && (() => attendance.showClass(c.id)) },
+      { page: 'month_scores', open: c.subjects.length > 0 && (() => monthScores.showClass(c.id)) },
       { page: 'scores', open: c.subjects.length > 0 && (() => scores.showClass(c.id)) },
       { page: 'results', open: c.has_results && (() => results.showClass(c.id)) },
     ].filter((l) => l.open),

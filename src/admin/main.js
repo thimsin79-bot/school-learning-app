@@ -12,6 +12,7 @@ import * as students from './students.js';
 import * as subjects from './subjects.js';
 import * as assignments from '../pages/assignments.js';
 import * as attendance from '../pages/attendance.js';
+import * as monthScores from '../pages/month-scores.js';
 import * as results from '../pages/results.js';
 import * as scores from '../pages/scores.js';
 import * as timetable from '../pages/timetable.js';
@@ -20,7 +21,7 @@ import * as years from './years.js';
 
 await start({
   role: 'admin',
-  pages: { dashboard, home, students, teachers, classes, subjects, timetable, lessons, quizzes, assignments, scores, attendance, results, years, promotion, accounts, settings },
+  pages: { dashboard, home, students, teachers, classes, subjects, timetable, lessons, quizzes, assignments, month_scores: monthScores, scores, attendance, results, years, promotion, accounts, settings },
   menu: home,
   loadSetup: () => apiGet('/setup'),
 });
