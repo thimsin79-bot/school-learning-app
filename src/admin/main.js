@@ -4,6 +4,7 @@ import * as classes from './classes.js';
 import * as dashboard from './dashboard.js';
 import * as home from './home.js';
 import * as lessons from '../pages/lessons.js';
+import * as promotion from './promotion.js';
 import * as quizzes from '../pages/quizzes.js';
 import * as settings from './settings.js';
 import { start } from '../shared/shell.js';
@@ -19,7 +20,7 @@ import * as years from './years.js';
 
 await start({
   role: 'admin',
-  pages: { dashboard, home, students, teachers, classes, subjects, timetable, lessons, quizzes, assignments, scores, attendance, results, years, accounts, settings },
+  pages: { dashboard, home, students, teachers, classes, subjects, timetable, lessons, quizzes, assignments, scores, attendance, results, years, promotion, accounts, settings },
   menu: home,
   loadSetup: () => apiGet('/setup'),
 });

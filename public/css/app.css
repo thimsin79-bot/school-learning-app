@@ -843,3 +843,11 @@ form:has([name='role']):not(:has([name='role'][value='teacher']:checked)) .stage
   .sidebar { top: 46px; height: calc(100vh - 46px); padding-top: 0.5rem; }
   .frame .desk { padding-left: 1.25rem; }
 }
+
+/* Going up to the next year */
+.copy-classes { align-items: center; margin-top: 0.75rem; }
+.copy-classes .hint { margin: 0; }
+.moves { margin-top: 0.75rem; }
+.moves thead th:nth-child(2) { width: 14rem; }
+.desk .moves .score select { width: 14rem; max-width: 100%; }
+.create form > .choosers { max-width: 44rem; margin-bottom: 0.75rem; }

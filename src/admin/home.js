@@ -8,6 +8,7 @@ import * as timetable from '../pages/timetable.js';
 import * as classPage from './classes.js';
 import * as lessons from '../pages/lessons.js';
 import * as quizzes from '../pages/quizzes.js';
+import * as promotion from './promotion.js';
 import { drawPage } from '../shared/menu.js';
 import * as students from './students.js';
 import * as subjects from './subjects.js';
@@ -19,7 +20,7 @@ let classes = [];
 let current = []; // classes of the current year; those with subjects have number scores
 
 // Pages where the classes, their students or their subjects may change.
-export const changedBy = ['home', 'students', 'classes', 'subjects', 'years'];
+export const changedBy = ['home', 'students', 'classes', 'subjects', 'years', 'promotion'];
 export async function loadMenu() {
   const [all, found] = app.yearId
     ? await Promise.all([apiGet(`/years/${app.yearId}/classes`), apiGet('/scores/classes')]) : [[], []];
@@ -49,6 +50,7 @@ function levelRow({ value, label, level }) {
       // Kindergarten has no number scores yet.
       ...(level.code.startsWith('K') ? [] : [{ page: 'scores', open: withClass(scores, first(current.filter((c) => c.subjects.length))) }]),
       { page: 'results', open: withClass(results, first(current.filter((c) => c.has_results))) },
+      { page: 'promotion', open: own.length > 0 && (() => promotion.showLevel(value)) },
     ],
   };
 }

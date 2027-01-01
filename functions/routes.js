@@ -7,6 +7,7 @@ import { ATTENDANCE_ROUTES } from './modules/attendance.js';
 import { CLASS_ROUTES } from './modules/classes.js';
 import { DASHBOARD_ROUTES } from './modules/dashboard.js';
 import { LESSON_ROUTES } from './modules/lessons.js';
+import { PROMOTION_ROUTES } from './modules/promotion.js';
 import { QUIZ_ROUTES } from './modules/quizzes.js';
 import { REPORT_ROUTES } from './modules/reports.js';
 import { RESULT_ROUTES } from './modules/results.js';
@@ -25,6 +26,7 @@ const ROUTES = [
   ...SUBJECT_ROUTES,
   ...CLASS_ROUTES,
   ...STUDENT_ROUTES,
+  ...PROMOTION_ROUTES,
   ...DASHBOARD_ROUTES,
   ...LESSON_ROUTES,
   ...QUIZ_ROUTES,
