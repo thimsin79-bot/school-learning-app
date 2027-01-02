@@ -103,10 +103,11 @@ const SCREEN_CELLS = {
   phone: (value) => el('a', { href: `tel:${value.split(/[/,]/)[0].replace(/[^\d+]/g, '')}` }, value),
 };
 
+const rowNumber = (n) => num(String(n).padStart(2, '0'));
 function studentRow(s, i, { withFamily, selected, onPick }) {
   const cell = (content, kind) => el('td', { class: kind }, content);
   return el('tr', { class: s.id === selected && 'selected' },
-    cell(num(String(i + 1).padStart(2, '0')), 'number'),
+    cell(rowNumber(i + 1), 'number'),
     cell(s.student_code, 'figures'),
     el('th', { scope: 'row', class: 'name' }, el('button', { type: 'button', class: 'pick', 'aria-label': s.full_name_km, onclick: () => onPick(s) },
       twoNames(s.full_name_km).map((part) => el('span', {}, part)))),
@@ -133,8 +134,13 @@ export function drawStudents(left, { title, students, withFamily, selected, sear
   const none = el('p', { class: 'empty' });
   const filter = (value) => {
     const wanted = value.trim().toLowerCase();
-    rows.forEach((row, i) => { row.hidden = !words[i].includes(wanted); });
-    const shown = rows.filter((row) => !row.hidden).length;
+    let shown = 0;
+    rows.forEach((row, i) => {
+      row.hidden = !words[i].includes(wanted);
+      if (row.hidden) return;
+      shown += 1;
+      row.children[0].textContent = rowNumber(shown); // from 01 again after a search
+    });
     count.textContent = people(shown);
     none.hidden = shown > 0;
     none.textContent = rows.length ? t('no_match') : empty;

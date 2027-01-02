@@ -155,3 +155,15 @@ test('7: homework is due inside the school year of the class', async () => {
   const klass = (await call(ADMIN, 'GET', '/assignments/classes')).find((c) => c.id === C9);
   assert.deepEqual([klass.start_date, klass.end_date], ['2026-10-01', '2027-08-31'], 'the page checks the same days');
 });
+
+const three = ['A-1', 'B-1', 'B-2'].map((code, i) => ({ id: i, student_code: code, full_name_km: 'ក', class_name: '9A' }));
+
+test('8: the rows that are shown are numbered from 01', async () => {
+  const list = await drawList(three);
+  const numbers = () => list.find((n) => n.tag === 'tr' && n.children[0]?.className === 'number' && !n.hidden).map((n) => n.children[0].textContent);
+  assert.deepEqual(numbers(), ['០១', '០២', '០៣']);
+  list.type('b-');
+  assert.deepEqual(numbers(), ['០១', '០២']);
+  list.type('');
+  assert.deepEqual(numbers(), ['០១', '០២', '០៣']);
+});
