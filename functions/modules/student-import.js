@@ -71,7 +71,9 @@ export async function importStudents(db, { class_id, rows, dry_run }) {
   if (!classRow) throw new ApiError(404, 'not_found');
 
   const read = rows.map(readRow);
-  const codes = read.map((r) => r.row.student_code);
+  // A code is the same in capital and small letters.
+  const keyOf = (code) => code.toLowerCase();
+  const codes = read.map((r) => keyOf(r.row.student_code));
   const { rows: existing } = await db.query(
     `select s.id, s.student_code, s.full_name_km, s.full_name_en, s.sex, s.birth_date::text as birth_date,
             e.class_id, c.name as class_name, ${DETAILS_JSON}
@@ -79,21 +81,23 @@ export async function importStudents(db, { class_id, rows, dry_run }) {
      left join public.enrollments e
        on e.student_id = s.id and e.academic_year_id = $2 and e.status = 'active'
      left join public.classes c on c.id = e.class_id
-     where s.student_code = any($1::text[])`,
+     where lower(s.student_code) = any($1::text[])`,
     [codes, classRow.academic_year_id]
   );
-  const byCode = new Map(existing.map((s) => [s.student_code, s]));
+  const byCode = new Map(existing.map((s) => [keyOf(s.student_code), s]));
 
   const seen = new Set();
   const report = read.map(({ row, details, errors }, index) => {
-    if (row.student_code && seen.has(row.student_code)) errors.push('repeated_code');
-    seen.add(row.student_code);
-    const old = byCode.get(row.student_code);
+    const key = keyOf(row.student_code);
+    if (key && seen.has(key)) errors.push('repeated_code');
+    seen.add(key);
+    const old = byCode.get(key);
     if (old?.class_id && old.class_id !== class_id) errors.push('other_class');
 
-    // An empty cell keeps what is already saved.
+    // An empty cell keeps what is already saved, and so does the code.
     const merged = old ? {
       ...row,
+      student_code: old.student_code,
       full_name_en: row.full_name_en ?? old.full_name_en,
       sex: row.sex ?? old.sex,
       birth_date: row.birth_date ?? old.birth_date,
@@ -122,15 +126,16 @@ export async function importStudents(db, { class_id, rows, dry_run }) {
   const result = { saved: false, counts, rows: report };
   if (dry_run !== false || counts.error) return result;
 
-  const { rows: ids } = await db.query(
+  const columns = ['student_code', 'full_name_km', 'full_name_en', 'sex', 'birth_date'].map((k) => report.map((r) => r[k]));
+  const given = 'unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::date[]) as r(student_code, full_name_km, full_name_en, sex, birth_date)';
+  const { rows: updated } = await db.query(
+    `update public.students s set full_name_km = r.full_name_km, full_name_en = r.full_name_en, sex = r.sex, birth_date = r.birth_date
+     from ${given} where s.student_code = r.student_code returning s.id, s.student_code`, columns);
+  const { rows: added } = await db.query(
     `insert into public.students (student_code, full_name_km, full_name_en, sex, birth_date)
-     select * from unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::date[])
-     on conflict (student_code) do update set
-       full_name_km = excluded.full_name_km, full_name_en = excluded.full_name_en,
-       sex = excluded.sex, birth_date = excluded.birth_date
-     returning id, student_code`,
-    ['student_code', 'full_name_km', 'full_name_en', 'sex', 'birth_date'].map((k) => report.map((r) => r[k]))
-  );
+     select r.* from ${given} where not exists (select 1 from public.students s where s.student_code = r.student_code)
+     returning id, student_code`, columns);
+  const ids = [...updated, ...added];
   await db.query(
     `insert into public.enrollments (student_id, class_id, academic_year_id)
      select id, $2, $3 from unnest($1::uuid[]) as id

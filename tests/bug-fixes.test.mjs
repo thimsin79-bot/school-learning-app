@@ -1,0 +1,67 @@
+// The bug list of 2027-01-02: one test or more for each bug, with the real API handlers
+// on PGlite (RLS on), and the student list on a small made-up page.
+process.env.TZ = 'Asia/Phnom_Penh'; // the clock of the school's computers
+import { test, before, after, mock } from 'node:test';
+import assert from 'node:assert/strict';
+import { createDb, refuses, users } from './helpers/database.mjs';
+import { useFakePage } from './helpers/page.mjs';
+
+const user = (n) => `00000000-0000-0000-0000-00000000000${n}`;
+const row = (n) => `10000000-0000-0000-0000-0000000000${String(n).padStart(2, '0')}`;
+const [ADMIN, HOME_T] = [1, 2].map(user);
+const [YEAR, OLD_YEAR, C8, C9, S1, S2] = [1, 2, 3, 4, 21, 22].map(row);
+let db;
+let level;
+let track;
+let math;
+const { call } = users(() => db);
+
+before(async () => {
+  db = await createDb();
+  const find = async (table, code) => (await db.query(`select id from ${table} where code = $1`, [code])).rows[0].id;
+  [level, track, math] = [await find('levels', 'G9'), await find('tracks', 'COMMON'), await find('subjects', 'MATH')];
+  await db.exec(`
+    insert into neon_auth."user" (id, email, name, role) values ('${ADMIN}', '1', 'Admin', 'admin'), ('${HOME_T}', '2', 'Home', 'teacher');
+    insert into teacher_stages (teacher_id, stage_id) select '${HOME_T}', id from stages;
+    insert into academic_years (id, name, start_date, end_date, is_current) values
+      ('${YEAR}', 'now', '2026-10-01', '2027-08-31', true), ('${OLD_YEAR}', 'before', '2025-10-01', '2026-08-31', false);
+    insert into level_subjects (academic_year_id, level_id, track_id, subject_id, hours_per_week) values ('${YEAR}', '${level}', '${track}', '${math}', 5);
+    insert into classes (id, academic_year_id, level_id, track_id, name, homeroom_teacher_id) values
+      ('${C8}', '${YEAR}', '${level}', '${track}', 'TEST 8A', null), ('${C9}', '${YEAR}', '${level}', '${track}', 'TEST 9A', '${HOME_T}');
+    insert into students (id, student_code, full_name_km, birth_date) values ('${S1}', 'TEST-9A-09', 'តេស្ត ក', '2012-03-15'), ('${S2}', 'TEST-9A-10', 'តេស្ត ខ', '2012-03-15');
+    insert into enrollments (student_id, class_id, academic_year_id) values ('${S1}', '${C9}', '${YEAR}'), ('${S2}', '${C9}', '${YEAR}');`);
+});
+after(() => db?.close());
+
+const base = { full_name_km: 'តេស្ត ខ', birth_date: '2012-03-15', academic_year_id: YEAR, class_id: C9 };
+const put = (extra, id = S2) => call(ADMIN, 'PUT', `/students/${id}`, { ...base, student_code: 'TEST-9A-10', ...extra });
+const load = (rows, dry_run = true) => call(ADMIN, 'POST', '/students/import', { class_id: C9, rows, dry_run });
+const student = async (id = S2) => (await call(ADMIN, 'GET', `/years/${YEAR}/students`)).find((s) => s.id === id);
+
+test('1: a student code that differs only in letter case is a duplicate', async () => {
+  await refuses(put({ student_code: 'test-9a-09' }), 'duplicate');
+  await refuses(put({ student_code: 'TEST-9A-09' }), 'duplicate');
+  await refuses(call(ADMIN, 'POST', '/students', { ...base, student_code: 'Test-9A-09' }), 'duplicate');
+  await refuses(call(HOME_T, 'POST', `/classes/${C9}/students`, { ...base, student_code: 'test-9a-09' }), 'duplicate');
+  await put({}); // no change
+  await put({ student_code: 'test-9a-10' }); // only the letters of its own code
+  assert.equal((await student()).student_code, 'test-9a-10');
+  await put({});
+});
+
+test('1: a homeroom teacher gets back a student who left, also with other letters', async () => {
+  const { id } = await call(HOME_T, 'POST', `/classes/${C9}/students`, { ...base, student_code: 'Left-1' });
+  await call(HOME_T, 'DELETE', `/classes/${C9}/students/${id}`);
+  assert.equal((await call(HOME_T, 'POST', `/classes/${C9}/students`, { ...base, student_code: 'LEFT-1' })).id, id);
+});
+
+test('1: the import finds the saved student in any letter case, and keeps the saved code', async () => {
+  const again = { student_code: 'test-9a-09', full_name_km: 'តេស្ត ក ថ្មី' };
+  const preview = await load([again, { ...again, student_code: 'TEST-9a-09' }, { student_code: 'New-1', full_name_km: 'ថ្មី' }, { student_code: 'NEW-1', full_name_km: 'ថ្មី' }]);
+  assert.deepEqual(preview.rows.map((r) => r.errors), [[], ['repeated_code'], [], ['repeated_code']]);
+  const done = await load([again, { student_code: 'NEW-1', full_name_km: 'ថ្មី', details: { came_from: 'x' } }], false);
+  assert.deepEqual([done.saved, done.counts.update, done.counts.new, done.rows[0].student_code], [true, 1, 1, 'TEST-9A-09']);
+  const saved = await student(S1);
+  assert.deepEqual([saved.student_code, saved.full_name_km, saved.birth_date], ['TEST-9A-09', 'តេស្ត ក ថ្មី', '2012-03-15']);
+  assert.equal((await call(ADMIN, 'GET', `/years/${YEAR}/students`)).find((s) => s.student_code === 'NEW-1').details.came_from, 'x');
+});
