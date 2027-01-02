@@ -36,10 +36,13 @@ export function date(value) {
   return value;
 }
 
+// The server's clock is not in Cambodia, where the day starts 7 hours before UTC.
+export const schoolToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Phnom_Penh' });
+
 // A date of birth may be left out, but it is never in the future.
 export function birthDate(value) {
   if (value == null || value === '') return null;
-  if (date(value) > new Date().toISOString().slice(0, 10)) throw new ApiError(400, 'bad_date');
+  if (date(value) > schoolToday()) throw new ApiError(400, 'bad_date');
   return value;
 }
 

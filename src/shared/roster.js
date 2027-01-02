@@ -18,7 +18,7 @@ export const personFields = (s) => [
   { name: 'full_name_en', label: t('name_latin'), value: s?.full_name_en },
   { name: 'sex', label: t('sex'), type: 'select', value: s?.sex, options: [['', t('not_set')], ['M', t('male')], ['F', t('female')]] },
   { name: 'birth_date', label: t('birth_date'), type: 'date', value: s?.birth_date,
-    check: (v) => (v > new Date().toISOString().slice(0, 10) ? 'err_future_date' : null) },
+    check: (v) => (v > new Date().toLocaleDateString('en-CA') ? 'err_future_date' : null) },
 ];
 
 // For form(): the details of a student, grouped as on the list.

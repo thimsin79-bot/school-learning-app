@@ -3,7 +3,7 @@
 import { latinDigits } from '../../src/digits.js';
 import { ApiError } from '../core/errors.js';
 import { DETAILS_JSON, datesInOrder, joinedAfterBirth, readDetails, writeDetails } from './student-details.js';
-import { isDate, studentCode, uuid } from '../core/validate.js';
+import { isDate, schoolToday, studentCode, uuid } from '../core/validate.js';
 
 const MAX_ROWS = 500;
 const SEX = { m: 'M', male: 'M', ប្រុស: 'M', ប: 'M', f: 'F', female: 'F', ស្រី: 'F', ស: 'F' };
@@ -36,7 +36,7 @@ function nameError(name) {
   if (/[?\uFFFD]/.test(name) || !/\p{L}/u.test(name)) return 'broken_name';
   return name.length > 100 ? 'long_name' : null;
 }
-const isPast = (day) => day !== null && day <= new Date().toISOString().slice(0, 10);
+const isPast = (day) => day !== null && day <= schoolToday();
 
 function readRow(raw) {
   const sexText = clean(raw?.sex);

@@ -173,3 +173,19 @@ test('9: the PDF takes the students that the search box shows', async () => {
   const codes = (text) => findStudents(three, text).map((s) => s.student_code);
   assert.deepEqual([codes(' b-'), codes('9a'), codes(''), codes('zz')], [['B-1', 'B-2'], ['A-1', 'B-1', 'B-2'], ['A-1', 'B-1', 'B-2'], []]);
 });
+
+test('10: a child born today is accepted before 7 in the morning, a child born tomorrow is not', async () => {
+  mock.timers.enable({ apis: ['Date'], now: new Date('2027-01-02T05:00:00+07:00') });
+  try {
+    const { personFields } = await import('../src/shared/roster.js');
+    const { check } = personFields(null).find((f) => f.name === 'birth_date');
+    assert.deepEqual([check('2027-01-02'), check('2027-01-03')], [null, 'err_future_date']);
+    const add = (birth_date) => call(ADMIN, 'POST', '/students', { full_name_km: 'ក', student_code: 'BORN', birth_date });
+    await refuses(add('2027-01-03'), 'bad_date');
+    await add('2027-01-02');
+    const read = async (birth_date) => (await load([{ student_code: 'BORN-2', full_name_km: 'ក', birth_date }])).rows[0].errors;
+    assert.deepEqual([await read('2/1/2027'), await read('3/1/2027')], [[], ['bad_birth_date']]);
+  } finally {
+    mock.timers.reset();
+  }
+});
