@@ -80,7 +80,7 @@ async function copyClasses(db, { params, body }) {
   const added = await many(db, `
     insert into public.classes (academic_year_id, level_id, track_id, name)
     select $1, level_id, track_id, name from public.classes where academic_year_id = $2
-    on conflict (academic_year_id, name) do nothing returning id`, [params.id, from]);
+    on conflict do nothing returning id`, [params.id, from]);
   return { added: added.length };
 }
 

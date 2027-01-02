@@ -65,3 +65,17 @@ test('1: the import finds the saved student in any letter case, and keeps the sa
   assert.deepEqual([saved.student_code, saved.full_name_km, saved.birth_date], ['TEST-9A-09', 'តេស្ត ក ថ្មី', '2012-03-15']);
   assert.equal((await call(ADMIN, 'GET', `/years/${YEAR}/students`)).find((s) => s.student_code === 'NEW-1').details.came_from, 'x');
 });
+
+test('2: a class name that differs only in letter case is a duplicate in the same year', async () => {
+  const rename = (name) => call(ADMIN, 'PUT', `/classes/${C9}`, { name, homeroom_teacher_id: HOME_T });
+  const create = (name, academic_year_id = YEAR) => call(ADMIN, 'POST', '/classes', { academic_year_id, level_id: level, track_id: track, name });
+  await refuses(rename('test 8a'), 'duplicate');
+  await refuses(rename('TEST 8A'), 'duplicate');
+  await refuses(create('Test 8a'), 'duplicate');
+  await rename('TEST 9A'); // no change
+  await rename('test 9a'); // only the letters of its own name
+  await rename('TEST 9A');
+  await create('test 8a', OLD_YEAR); // another year
+  // Copying the classes of a year leaves out a name that is there in other letters.
+  assert.equal((await call(ADMIN, 'POST', `/years/${OLD_YEAR}/classes`, { from_year_id: YEAR })).added, 1);
+});
