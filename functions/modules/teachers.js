@@ -1,5 +1,6 @@
 // Teacher profiles. An admin sees and changes all of them, a teacher only their own.
 // The database decides (20270108000000_teacher_profiles.sql).
+import { latinDigits } from '../../src/digits.js';
 import { isPhone } from '../../src/student-fields.js';
 import { needRole } from '../core/access.js';
 import { classSubjects } from './class-subjects.js';
@@ -37,7 +38,7 @@ function read(body, names) {
     sex,
     birth_date: birthDate,
     phone: (v) => {
-      const clean = optionalText(v, 60);
+      const clean = latinDigits(optionalText(v, 60) ?? '') || null;
       if (clean && !isPhone(clean)) throw new ApiError(400, 'bad_phone');
       return clean;
     },

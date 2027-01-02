@@ -1,6 +1,7 @@
 // The profile of a teacher, for the teacher in person and for the admin.
 import { pictureField } from './picture.js';
 import { day, el, form, nameOf, t } from '../ui/index.js';
+import { latinDigits } from '../digits.js';
 import { isPhone } from '../student-fields.js';
 
 const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD
@@ -22,7 +23,7 @@ export function profileForm(teacher, { isAdmin, onSubmit }) {
       { name: 'sex', label: t('sex'), type: 'select', options: [['', t('not_set')], ['M', t('male')], ['F', t('female')]], value: teacher.sex ?? '' },
       { name: 'birth_date', label: t('birth_date'), type: 'date', value: teacher.birth_date,
         check: (v) => (v > '1900-01-01' && v < today() && !(teacher.start_date && !isAdmin && v >= teacher.start_date) ? null : 'err_birth_date') },
-      words('phone', 60, { type: 'tel', check: (v) => (isPhone(v) ? null : 'err_bad_phone') }),
+      words('phone', 60, { type: 'tel', check: (v) => (isPhone(latinDigits(v)) ? null : 'err_bad_phone') }),
       words('address', 300),
       words('qualification', 150),
       words('specialty', 150),

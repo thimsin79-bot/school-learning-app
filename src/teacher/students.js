@@ -1,7 +1,7 @@
 // The students in the teacher's classes this year. Read only, except for the
 // homeroom teacher, who manages the students of the class.
 import { api, apiGet } from '../api.js';
-import { addCopyButton, codeField, detailFields, drawNotice, drawStudents, personFields, splitDetails } from '../shared/roster.js';
+import { addCopyButton, codeField, detailFields, drawNotice, drawStudents, findStudents, personFields, splitDetails } from '../shared/roster.js';
 import { printRoster } from '../shared/print.js';
 import { app, button, byId, day, el, form, nameOf, pick, remove, save, select, t } from '../ui/index.js';
 
@@ -67,6 +67,11 @@ function renderTable(left, panel) {
   const groups = own.map((c) => ({ id: c.id, name: `${t('class')} ${c.name}`, students: students.filter((s) => s.class_id === c.id) }))
     .filter((g) => g.students.length && (filter === 'all' || filter === g.id)).map((g) => ({ ...g, year: g.students[0].year_name }));
   const shown = students.filter((s) => filter === 'all' || s.class_id === filter).sort(byClass);
+  // Typing does not draw the page again, so the search is read when the button is pressed.
+  const printFound = () => {
+    const found = groups.map((g) => ({ ...g, students: findStudents(g.students, search) })).filter((g) => g.students.length);
+    if (found.length) printRoster(found);
+  };
   drawStudents(left, {
     title: t('students_teacher'),
     students: shown,
@@ -76,7 +81,7 @@ function renderTable(left, panel) {
     tools: [select({ id: 'class-filter', 'aria-label': t('class'), onchange: (e) => { filter = e.target.value; app.redraw(); } },
       [['all', t('all_classes')], ...classes], filter),
     own.length > 0 && button('add_student', () => pick(() => show(null, true))),
-    groups.length > 0 && button('print_students', () => printRoster(groups))].filter(Boolean),
+    groups.length > 0 && button('print_students', printFound)].filter(Boolean),
     onPick: (s) => pick(() => show(s.id)),
   });
   drawNotice(left);

@@ -189,3 +189,15 @@ test('10: a child born today is accepted before 7 in the morning, a child born t
     mock.timers.reset();
   }
 });
+
+test('the phone of a teacher in Khmer digits is accepted too', async () => {
+  const save = (who, phone) => call(who, 'PUT', who === ADMIN ? `/teachers/${HOME_T}` : '/profile', { phone });
+  const phone = async () => (await db.query('select phone from teacher_profiles where teacher_id = $1', [HOME_T])).rows[0].phone;
+  await save(HOME_T, '០១២៣៤៥៦៧៨');
+  assert.equal(await phone(), '012345678');
+  await save(ADMIN, '០១២ ០០០ ០០១');
+  assert.equal(await phone(), '012 000 001');
+  await refuses(save(HOME_T, '០១២'), 'bad_phone');
+  await save(HOME_T, '');
+  assert.equal(await phone(), null);
+});
