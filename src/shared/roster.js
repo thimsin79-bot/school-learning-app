@@ -98,7 +98,7 @@ export function rosterTable(students) {
 const SCREEN = [['number'], ['roster_code'], ['full_name', 1, 'name'], ['name_latin'], ['sex'], ['birth_date'], ['class']];
 const SCREEN_CELLS = {
   date: (iso) => (iso ? day(iso) : ''),
-  phone: (value) => el('a', { href: `tel:${value.split('/')[0].replace(/[^\d+]/g, '')}` }, value),
+  phone: (value) => el('a', { href: `tel:${value.split(/[/,]/)[0].replace(/[^\d+]/g, '')}` }, value),
 };
 
 function studentRow(s, i, { withFamily, selected, onPick }) {

@@ -79,3 +79,19 @@ test('2: a class name that differs only in letter case is a duplicate in the sam
   // Copying the classes of a year leaves out a name that is there in other letters.
   assert.equal((await call(ADMIN, 'POST', `/years/${OLD_YEAR}/classes`, { from_year_id: YEAR })).added, 1);
 });
+
+// The student list as the page draws it.
+async function drawList(students, search = '') {
+  const page = useFakePage();
+  const { drawStudents } = await import('../src/shared/roster.js');
+  const left = page.node('div');
+  drawStudents(left, { title: 'x', students, withFamily: true, search: { value: search, onChange() {} }, tools: [], empty: '', onPick() {} });
+  return { find: (test) => page.all(left).filter(test), type: (value) => page.all(left).find((n) => n.props.type === 'search').fire('input', value) };
+}
+
+test('3: the call link uses only the first of two numbers', async () => {
+  const link = async (guardian_phone) => (await drawList([{ id: 1, student_code: 'A', full_name_km: 'ក', details: { guardian_phone } }])).find((n) => n.tag === 'a')[0].props.href;
+  assert.equal(await link('012 000 001, 012 000 002'), 'tel:012000001');
+  assert.equal(await link('012 000 001 / 012 000 002'), 'tel:012000001');
+  assert.equal(await link('+855 12 000 001'), 'tel:+85512000001');
+});
