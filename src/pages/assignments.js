@@ -86,14 +86,16 @@ export function render(left, panel) {
 }
 
 function taskForm(panel, task) {
+  const year = byId(classes, choice.klass);
   panel.append(form({
     key: `assignment:${task?.id ?? 'new'}`,
     title: t(task ? 'edit_assignment' : 'add_assignment'),
-    serverErrors: { max_too_low: ['max_score'] },
+    serverErrors: { max_too_low: ['max_score'], due_outside_year: ['due_date'] },
     fields: [
       { name: 'title', label: t('assignment_title'), required: true, value: task?.title },
       { name: 'body', label: t('assignment_body'), type: 'textarea', value: task?.body, attrs: { rows: 4, maxlength: 5000 } },
-      { name: 'due_date', label: t('due_date'), type: 'date', required: true, value: task?.due_date, hint: t('due_hint') },
+      { name: 'due_date', label: t('due_date'), type: 'date', required: true, value: task?.due_date, hint: t('due_hint'),
+        check: (v) => (v < year.start_date || v > year.end_date ? 'err_due_outside_year' : null) },
       { name: 'max_score', label: t('max_score'), type: 'number', check: (v) => (/^\d+$/.test(v) && v >= 1 && v <= 100 ? null : 'err_bad_points'), attrs: { min: 1, max: 100 }, hint: t('work_score_hint'), value: task ? String(task.max_score ?? '') : '10' },
       data.lessons.length > 0 && { name: 'lesson_id', label: t('lesson'), type: 'select', value: task?.lesson_id ?? '',
         options: [['', t('none')], ...data.lessons.map((l) => [l.id, `${num(l.unit_number)}. ${nameOf({ name_km: l.title_km, name_en: l.title_en })}`])] },

@@ -143,3 +143,15 @@ test('6: the joining date must be after the birth date', async () => {
   assert.deepEqual(['2012-03-15', '2012-03-16'].map((v) => check(v, { birth_date: '2012-03-15' })), ['err_start_before_birth', null]);
   assert.equal(check('2001-01-01', { birth_date: '' }), null);
 });
+
+test('7: homework is due inside the school year of the class', async () => {
+  const body = (due_date) => ({ class_id: C9, subject_id: math, title: 'x', max_score: 10, due_date });
+  const give = (due) => call(ADMIN, 'POST', '/assignments', body(due));
+  for (const due of ['1999-01-01', '2099-01-01', '2026-09-30', '2027-09-01']) await refuses(give(due), 'due_outside_year');
+  await give('2027-08-31');
+  const { id } = await give('2026-10-01'); // in the past, but inside the year
+  await call(ADMIN, 'PUT', `/assignments/${id}`, body('2026-10-02'));
+  await refuses(call(ADMIN, 'PUT', `/assignments/${id}`, body('1999-01-01')), 'due_outside_year');
+  const klass = (await call(ADMIN, 'GET', '/assignments/classes')).find((c) => c.id === C9);
+  assert.deepEqual([klass.start_date, klass.end_date], ['2026-10-01', '2027-08-31'], 'the page checks the same days');
+});

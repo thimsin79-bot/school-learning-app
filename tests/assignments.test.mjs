@@ -54,7 +54,7 @@ before(async () => {
 after(async () => { server.closeAllConnections(); server.close(); await db?.close(); });
 
 const G1A = row(4);
-const TASK = { title: 'Page 12', body: 'Do 1 to 5', due_date: '2099-01-31', max_score: 10, status: 'published' };
+const TASK = { title: 'Page 12', body: 'Do 1 to 5', due_date: '2030-12-30', max_score: 10, status: 'published' };
 const give = async (who, extra = {}) => (await call(who, 'POST', '/assignments', { class_id: G1A, subject_id: ids.math, ...TASK, ...extra })).id;
 const put = (who, extra = {}, id = task) => call(who, 'PUT', `/assignments/${id}`, { ...TASK, ...extra });
 const list = (who = KID, student = S_G1) => call(who, 'GET', `/learners/${student}/assignments`);
@@ -89,7 +89,7 @@ test('giving homework: only the right teacher, class, subject and form', async (
   }
   await refuses(give(MATH_T, { subject_id: ids.khm }), 'forbidden');
   await refuses(give(ADMIN, { subject_id: ids.phy }), 'forbidden'); // grade 1 has no physics
-  await refuses(give(ADMIN, { class_id: row(6) }), 'forbidden'); // last year
+  await refuses(give(ADMIN, { class_id: row(6), due_date: '2029-06-01' }), 'forbidden'); // last year
   await refuses(give(MATH_T, { title: '' }), 'missing');
   await refuses(give(MATH_T, { due_date: '2030-02-31' }), 'bad_date');
   await refuses(give(MATH_T, { max_score: 101 }), 'bad_number');
@@ -102,7 +102,7 @@ test('a draft is hidden; published homework is open to the class only', async ()
   await refuses(send({ answer: 'x' }), 'forbidden');
   await put(MATH_T);
   const [a] = await list();
-  assert.deepEqual([a.id, a.due_date, a.is_sent, a.is_marked, a.is_over], [task, '2099-01-31', false, false, false]);
+  assert.deepEqual([a.id, a.due_date, a.is_sent, a.is_marked, a.is_over], [task, '2030-12-30', false, false, false]);
   assert.equal((await list(PARENT)).length, 1);
   assert.deepEqual([await list(KID, S_K1), await list(PARENT, S_K1), await list(OTHER_KID, S_OLD), await list(MATH_T)], [[], [], [], []]);
   for (const [who, student] of [[KID, S_K1], [PARENT, S_K1], [OTHER_KID, S_OLD], [OTHER_KID, S_G1], [MATH_T, S_G1], [ADMIN, S_G1]]) {

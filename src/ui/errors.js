@@ -4,7 +4,7 @@ const ERROR_KEYS = new Set(['duplicate', 'in_use', 'missing', 'too_long', 'too_l
   'unauthorized', 'forbidden', 'not_found', 'no_rows', 'too_many_rows', 'encoding', 'columns', 'exists',
   'bad_score', 'score_conflict', 'score_locked', 'not_in_class', 'no_scores', 'bad_max', 'no_test', 'bad_month', 'month_locked', 'results_locked', 'reason_missing',
   'status_changed', 'not_complete', 'score_needed', 'wrong_stage', 'stage_in_use', 'stage_missing', 'sessions_open', 'day_closed', 'attendance_conflict',
-  'bad_phone', 'bad_username', 'bad_password', 'bad_number', 'bad_video', 'file_type', 'file_missing', 'file_big', 'upload', 'same_choice', 'no_questions', 'already_sent', 'work_marked', 'empty_work', 'max_too_low', 'too_many_photos', 'bad_timetable', 'time_in_use', 'rules_locked', 'bad_rules', 'bad_picture', 'has_teacher', 'account_linked', 'nothing_marked', 'periods_overlap', 'bad_time', 'year_not_later', 'wrong_level', 'already_placed', 'nothing_decided', 'start_before_birth']);
+  'bad_phone', 'bad_username', 'bad_password', 'bad_number', 'bad_video', 'file_type', 'file_missing', 'file_big', 'upload', 'same_choice', 'no_questions', 'already_sent', 'work_marked', 'empty_work', 'max_too_low', 'too_many_photos', 'bad_timetable', 'time_in_use', 'rules_locked', 'bad_rules', 'bad_picture', 'has_teacher', 'account_linked', 'nothing_marked', 'periods_overlap', 'bad_time', 'year_not_later', 'wrong_level', 'already_placed', 'nothing_decided', 'start_before_birth', 'due_outside_year']);
 export function errorKey(err) {
   if (!ERROR_KEYS.has(err.code)) console.error(err);
   return ERROR_KEYS.has(err.code) ? `err_${err.code}` : 'err_server';

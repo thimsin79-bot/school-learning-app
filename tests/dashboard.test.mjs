@@ -92,7 +92,7 @@ test('scores: a subject is finished when every student has one, and counts for i
 });
 
 test('homework: sent and not marked, for the teacher of the subject', async () => {
-  const { id } = await call(MATH_T, 'POST', '/assignments', { class_id: G1A, subject_id: ids.math, title: 'Page 1', due_date: '2099-01-31', max_score: 10, status: 'published' });
+  const { id } = await call(MATH_T, 'POST', '/assignments', { class_id: G1A, subject_id: ids.math, title: 'Page 1', due_date: today, max_score: 10, status: 'published' });
   await call(KID, 'PUT', `/learners/${S_1}/assignments/${id}`, { answer: 'done', files: [] });
   assert.deepEqual((await see(MATH_T)).classes[0].to_mark, [{ subject_id: ids.math, n: 1 }]);
   assert.deepEqual((await see(HOMEROOM)).classes[0].to_mark, []);

@@ -19,7 +19,7 @@ const note = (value, max) => optionalText(typeof value === 'string' ? value.trim
 // This year's classes with the subjects this person may give homework in.
 const workClasses = (db) => many(db, `
   select * from (
-    select c.id, c.name, l.sort_order,
+    select c.id, c.name, l.sort_order, y.start_date::text as start_date, y.end_date::text as end_date,
       (select json_agg(json_build_object('id', s.id, 'name_km', s.name_km, 'name_en', s.name_en) order by s.code)
        from public.subjects s where public.can_give_work(c.id, s.id)) as subjects
     from public.classes c
@@ -60,7 +60,13 @@ async function readAssignment(db, body, classId, subjectId) {
       where l.id = $1 and u.subject_id = $3 and l.status = 'published'`, [lesson, classId, subjectId]);
     if (!found.length) throw new ApiError(400, 'invalid');
   }
-  return [text(body.title), note(body.body, 5000), date(body.due_date), max, lesson, status];
+  const values = [text(body.title), note(body.body, 5000), date(body.due_date), max, lesson, status];
+  // A day that is over stays allowed, so older homework can be changed.
+  const outside = await many(db, `
+    select 1 from public.classes c join public.academic_years y on y.id = c.academic_year_id
+    where c.id = $1 and $2::date not between y.start_date and y.end_date`, [classId, values[2]]);
+  if (outside.length) throw new ApiError(400, 'due_outside_year');
+  return values;
 }
 
 const createAssignment = async (db, { body }) => one(db,
