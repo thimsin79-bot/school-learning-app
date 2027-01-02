@@ -125,18 +125,24 @@ export function drawNotice(left) {
   left.prepend(el('p', { class: 'result', role: 'status' }, t(key), detail && el('strong', {}, ` ${detail}`)));
 }
 
+// What the search box finds, in the same order.
+export function findStudents(students, text) {
+  const wanted = text.trim().toLowerCase();
+  return students.filter((s) => [s.student_code, s.full_name_km, s.full_name_en, s.class_name, s.details?.guardian_phone]
+    .filter(Boolean).join(' ').toLowerCase().includes(wanted));
+}
+
 // students: with class_name. withFamily: false for a teacher who may not see the details.
 // search: { value, onChange }, as for register().
 export function drawStudents(left, { title, students, withFamily, selected, search, tools, empty, onPick }) {
   const rows = students.map((s, i) => studentRow(s, i, { withFamily, selected, onPick }));
-  const words = students.map((s) => [s.student_code, s.full_name_km, s.full_name_en, s.class_name, s.details?.guardian_phone].filter(Boolean).join(' ').toLowerCase());
   const count = el('span', { class: 'count' });
   const none = el('p', { class: 'empty' });
   const filter = (value) => {
-    const wanted = value.trim().toLowerCase();
+    const found = new Set(findStudents(students, value));
     let shown = 0;
     rows.forEach((row, i) => {
-      row.hidden = !words[i].includes(wanted);
+      row.hidden = !found.has(students[i]);
       if (row.hidden) return;
       shown += 1;
       row.children[0].textContent = rowNumber(shown); // from 01 again after a search

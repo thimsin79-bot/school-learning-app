@@ -167,3 +167,9 @@ test('8: the rows that are shown are numbered from 01', async () => {
   list.type('');
   assert.deepEqual(numbers(), ['០១', '០២', '០៣']);
 });
+
+test('9: the PDF takes the students that the search box shows', async () => {
+  const { findStudents } = await import('../src/shared/roster.js');
+  const codes = (text) => findStudents(three, text).map((s) => s.student_code);
+  assert.deepEqual([codes(' b-'), codes('9a'), codes(''), codes('zz')], [['B-1', 'B-2'], ['A-1', 'B-1', 'B-2'], ['A-1', 'B-1', 'B-2'], []]);
+});

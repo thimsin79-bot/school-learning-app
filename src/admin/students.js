@@ -1,7 +1,7 @@
 // Students of the school: list, add, edit, link parents, import from CSV.
 import { api, apiGet } from '../api.js';
 import { decodeFile, readStudents, TEMPLATE } from '../csv.js';
-import { addCopyButton, codeField, detailFields, drawNotice, drawStudents, personFields, splitDetails } from '../shared/roster.js';
+import { addCopyButton, codeField, detailFields, drawNotice, drawStudents, findStudents, personFields, splitDetails } from '../shared/roster.js';
 import { printRoster } from '../shared/print.js';
 import { app, button, byId, canLeave, day, el, errorKey, form, levelTracks, num, pick, remove, save, select, t, userOption, usersWithRole } from '../ui/index.js';
 
@@ -108,12 +108,18 @@ function renderStudents(left, panel) {
   panel.hidden = true;
   const shown = inFilter();
   const groups = [...classes, { id: null, name: t('no_class') }]
-    .map((c) => ({ id: c.id, name: c.name, students: shown.filter((s) => (s.class_id ?? null) === c.id) }))
+    .map((c) => ({ id: c.id, name: c.name, students: shown.filter((s) => (s.class_id ?? null) === c.id).map((s) => ({ ...s, class_name: c.id && c.name })) }))
     .filter((g) => g.students.length);
   const year = byId(app.setup.years, app.yearId).name;
+  // Typing does not draw the page again, so the search is read when the button is pressed.
+  const printFound = () => {
+    const found = groups.map((g) => ({ year, students: findStudents(g.students, search), name: g.id ? `${t('class')} ${g.name}` : g.name }))
+      .filter((g) => g.students.length);
+    if (found.length) printRoster(found);
+  };
   drawStudents(left, {
     title: t('students'),
-    students: groups.flatMap((g) => g.students.map((s) => ({ ...s, class_name: g.id && g.name }))),
+    students: groups.flatMap((g) => g.students),
     withFamily: true,
     empty: t('empty_admin'),
     search: { value: search, onChange: (value) => { search = value; } },
@@ -121,7 +127,7 @@ function renderStudents(left, panel) {
       classChooser(),
       button('add_student', () => openForm({ type: 'add' })),
       button('import_students', () => pick(() => setMode({ type: 'import', classId: byId(classes, filter)?.id ?? '' }))),
-      groups.length > 0 && button('print_students', () => printRoster(groups.map((g) => ({ year, students: g.students, name: g.id ? `${t('class')} ${g.name}` : g.name })))),
+      groups.length > 0 && button('print_students', printFound),
     ].filter(Boolean),
     onPick: (s) => openForm({ type: 'edit', id: s.id }),
   });
