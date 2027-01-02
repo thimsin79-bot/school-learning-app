@@ -58,7 +58,8 @@ function readRow(raw) {
 
   // Excel drops the 0 at the start of a phone number.
   const given = { ...raw?.details };
-  if (/^[1-9]\d{7,8}$/.test(clean(given.guardian_phone))) given.guardian_phone = `0${clean(given.guardian_phone)}`;
+  const phone = latinDigits(clean(given.guardian_phone));
+  if (/^[1-9]\d{7,8}$/.test(phone)) given.guardian_phone = `0${phone}`;
   const more = readDetails(given, readDate);
   errors.push(...more.errors);
   return { row, details: more.details, errors };

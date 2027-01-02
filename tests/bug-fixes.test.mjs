@@ -106,3 +106,18 @@ test('4: the import reads dates in Khmer digits, day first', async () => {
   assert.deepEqual([details.joined_on, details.left_on, errors], ['2025-10-01', '2026-06-30', []]);
   assert.deepEqual((await read('៣១/០២/២០១២')).errors, ['bad_birth_date']);
 });
+
+test('5: a phone number in Khmer digits is accepted and saved in Latin digits', async () => {
+  const phone = async () => (await student()).details.guardian_phone;
+  await put({ details: { guardian_phone: '០១២៣៤៥៦៧៨' } });
+  assert.equal(await phone(), '012345678');
+  await call(HOME_T, 'PUT', `/classes/${C9}/students/${S2}`, { ...base, details: { guardian_phone: '០១២ ០០០ ០០១' } });
+  assert.equal(await phone(), '012 000 001');
+  const read = async (guardian_phone) => (await load([{ student_code: 'P-1', full_name_km: 'ថ្មី', details: { guardian_phone } }])).rows[0];
+  assert.equal((await read('០១២៣៤៥៦៧៨')).details.guardian_phone, '012345678');
+  assert.equal((await read('១២៣៤៥៦៧៨')).details.guardian_phone, '012345678', 'Excel dropped the 0');
+  assert.deepEqual((await read('០១២')).errors, ['bad_phone']);
+  const { detailFields } = await import('../src/shared/roster.js');
+  const { check } = detailFields({}).flatMap((f) => f.fields ?? f).find((f) => f.name === 'guardian_phone');
+  assert.deepEqual([check('០១២៣៤៥៦៧៨'), check('012345678'), check('០១២')], [null, null, 'err_bad_phone']);
+});

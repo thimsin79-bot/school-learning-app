@@ -1,5 +1,6 @@
 // The family details of a student. RLS lets only an admin and the homeroom teacher
 // read or write them.
+import { latinDigits } from '../../src/digits.js';
 import { DETAILS, isPhone } from '../../src/student-fields.js';
 import { ApiError } from '../core/errors.js';
 import { isDate } from '../core/validate.js';
@@ -17,6 +18,7 @@ export function readDetails(raw, readDate = (v) => (isDate(v) ? v : null)) {
   const errors = new Set();
   for (const { name, type, max = 100 } of DETAILS) {
     let value = typeof raw?.[name] === 'string' ? raw[name].trim() || null : null;
+    if (value && type === 'tel') value = latinDigits(value);
     if (value && type === 'date') {
       value = readDate(value);
       if (!value) errors.add('bad_date');

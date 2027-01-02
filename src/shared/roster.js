@@ -1,10 +1,11 @@
 // The school's student list: the boxes of its form, and the table on screen and on paper.
 import { app, button, day, el, num, people, t } from '../ui/index.js';
+import { latinDigits } from '../digits.js';
 import { addPlaces } from './address-lists.js';
 import { DETAIL_GROUPS, DETAILS, isPhone } from '../student-fields.js';
 
 const CHECKS = {
-  tel: (v) => (isPhone(v) ? null : 'err_bad_phone'),
+  tel: (v) => (isPhone(latinDigits(v)) ? null : 'err_bad_phone'),
   left_on: (v, all) => (all.joined_on && v < all.joined_on ? 'err_left_before' : null),
 };
 
