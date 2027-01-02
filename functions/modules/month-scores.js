@@ -22,6 +22,8 @@ const SUBJECTS_OWN = `
 // The result of each subject on 10, with the same steps as the averages: a month as it is,
 // a semester = (average of its months + exam) / 2, a year = the average of both semesters.
 // Nothing is shown while a score is missing. Exempt, and absent if the year says so, are left out.
+// rank is the place in that subject: equal results share it, and nobody has one while a score of
+// the subject is missing in the class. ranked: how many students have a result.
 const SUBJECT_RESULTS = `
   with tests as (
     select t.id as term_id, m.month, sub.id as subject_id, e.student_id, v.id is null as missing,
@@ -36,15 +38,20 @@ const SUBJECT_RESULTS = `
     left join public.scores v on v.assessment_id = a.id and v.student_id = e.student_id and (v.score is not null or v.status <> 'scored')
     where c.id = $1 and ($3::smallint is null or m.month = $3)
   ), semesters as (
-    select student_id, subject_id, term_id,
+    select student_id, subject_id, term_id, bool_or(missing) as missing,
       case when not bool_or(missing) then (avg(points) filter (where month is not null) + max(points) filter (where month is null)) / 2 end as points
     from tests group by student_id, subject_id, term_id
   ), lines as (
-    select student_id, subject_id, points from tests where $3::smallint is not null
-    union all select student_id, subject_id, points from semesters where $3::smallint is null and $2::uuid is not null
-    union all select student_id, subject_id, case when count(points) = 2 then avg(points) end from semesters where $2::uuid is null group by 1, 2
+    select student_id, subject_id, missing, points from tests where $3::smallint is not null
+    union all select student_id, subject_id, missing, points from semesters where $3::smallint is null and $2::uuid is not null
+    union all select student_id, subject_id, bool_or(missing), case when count(points) = 2 then avg(points) end from semesters where $2::uuid is null group by 1, 2
+  ), places as (
+    select student_id, subject_id, points, (count(points) over same)::int as ranked,
+      case when not bool_or(missing) over same
+        then (rank() over (partition by subject_id order by round(points, 10) desc nulls last))::int end as rank
+    from lines window same as (partition by subject_id)
   )
-  select student_id, subject_id, round(points, 2)::float8 as points, round(points, 10)::float8 as exact from lines where points is not null`;
+  select student_id, subject_id, rank, ranked, round(points, 2)::float8 as points, round(points, 10)::float8 as exact from places where points is not null`;
 
 const GRADES = ['a', 'b', 'c', 'd', 'e'];
 const gradeOf = (points, rules) => (GRADES.find((g) => points >= rules[`grade_${g}`]) ?? 'f').toUpperCase();

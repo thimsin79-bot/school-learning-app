@@ -159,6 +159,23 @@ export const printTable = (title, klass, period, status, heads, rows) => toPaper
     el('tbody', {}, rows.map((cells) => el('tr', {}, cells.map((cell, i) => el('td', { class: heads[i][1] ? 'name' : null }, cell)))))))],
 `${title} ${klass.name} ${period.label}`);
 
+// The scores of one student for a month, semester or year, on one portrait page each.
+// sheets: see studentSheet() in month-scores.js; every text is ready.
+const scorePage = ({ klass, period, student, level, status, subjects, facts }) => el('section', { class: 'paper card score-page' },
+  letterhead(true) || dots(t('school')),
+  el('h1', {}, t('student_scores')),
+  el('p', { class: 'center' }, `${period.label}, ${t('year')} ${num(klass.year_name)}`),
+  draftMark(status),
+  el('dl', {}, [[t('full_name'), nameOf(student)], [t('student_code'), student.student_code], [t('sex'), sexOf(student)], [t('class'), klass.name], [t('level'), level]]
+    .map(([name, value]) => el('div', {}, el('dt', {}, name), el('dd', {}, value)))),
+  el('table', {},
+    el('thead', {}, el('tr', {}, ['number', 'subject', 'max_score', 'score', 'grade', 'subject_rank'].map((k) => el('th', { class: k === 'subject' ? 'name' : null }, t(k))))),
+    el('tbody', {}, subjects.map((x, i) => el('tr', {}, el('td', {}, num(i + 1)), el('td', { class: 'name' }, x.name),
+      el('td', {}, x.max), el('td', { class: x.kind }, x.score), el('td', {}, x.grade), el('td', {}, x.rank))))),
+  el('dl', { class: 'sums' }, facts.map(([name, value]) => el('div', {}, el('dt', {}, name), el('dd', {}, value)))),
+  el('div', { class: 'signs' }, ['parents', 'homeroom', 'principal'].map((k) => el('p', {}, t(k), k === 'principal' && school.principal_name && el('span', {}, school.principal_name)))));
+export const printStudentScores = (sheets, name) => toPaper(() => sheets.map(scorePage), `${t('student_scores')} ${name}`);
+
 // --- Follow-up book -------------------------------------------------------------
 // In the layout of the school: one month on each portrait sheet, each score written
 // under its word. Months without scores stay empty, to fill in by hand.

@@ -1,17 +1,19 @@
 // Scores of a class with all subjects in one table, for a month, a semester or the year.
-// Four views of the same data: entering the scores, the report, the ranking, and the grades
-// of each subject. The API calculates.
+// Five views of the same data: entering the scores, the report, the list of one student, the
+// ranking, and the grades of each subject. The API calculates.
 import { api, apiGet } from '../api.js';
 import { app, byId, canLeave, el, errorKey, form, levelOfRow, nameOf, num, save, select, t } from '../ui/index.js';
-import { print, printTable } from '../shared/print.js';
+import { print, printStudentScores, printTable } from '../shared/print.js';
 import { otherYear, readScore, scoreError, tooHigh } from './scores.js';
 
 export const wide = true;
-const VIEWS = ['enter_scores', 'score_report', 'class_ranking', 'subject_grades'];
+const VIEWS = ['enter_scores', 'score_report', 'student_scores', 'class_ranking', 'subject_grades'];
 const GRADES = ['A', 'B', 'C', 'D', 'E', 'F'];
 let classes = [];
 let choice = {}; // { klass, period }: a class id, and "term|month", "term|" or "|"
 let view = VIEWS[0];
+let studentId = null; // in the list of one student
+let withRanks = true; // the place in each subject, on the report of the class
 let data = null;
 let loads = 0; // ignores answers for a choice the user has moved on from
 
@@ -39,7 +41,7 @@ function currentPeriod(periods) {
 // Used by the main menu.
 export function showClass(id) { choice = { klass: id }; }
 
-const path = () => `/classes/${choice.klass}/month-scores${choice.period.split('|').filter(Boolean).map((x) => `/${x}`).join('')}`;
+const path = (klass = choice.klass) => `/classes/${klass}/month-scores${choice.period.split('|').filter(Boolean).map((x) => `/${x}`).join('')}`;
 
 export async function load() {
   loads += 1;
@@ -67,20 +69,21 @@ const subjectHead = (s) => el('th', { scope: 'col' }, nameOf(s), s.max_score !==
 const studentHead = (s) => el('th', { scope: 'row', id: `name-${s.id}` }, el('strong', {}, nameOf(s)), el('small', {}, s.student_code));
 const none = (words = '–') => el('span', { class: 'none' }, words);
 
-function lookups() {
-  const scores = new Map(data.scores.map((s) => [`${s.student_id}|${s.subject_id}`, s]));
-  const results = new Map((data.results ?? []).map((r) => [r.student_id, r]));
-  const points = new Map(data.subject_results.map((r) => [`${r.student_id}|${r.subject_id}`, r]));
+// from: the data of the chosen class, or of another class of the level when all are printed.
+function lookups(from) {
+  const scores = new Map(from.scores.map((s) => [`${s.student_id}|${s.subject_id}`, s]));
+  const results = new Map((from.results ?? []).map((r) => [r.student_id, r]));
+  const points = new Map(from.subject_results.map((r) => [`${r.student_id}|${r.subject_id}`, r]));
   const isFilled = (s) => s && (s.score !== null || s.status !== 'scored');
   return {
     scoreOf: (student, subject) => scores.get(`${student.id}|${subject.id}`),
     resultOf: (student) => results.get(student.id),
     pointsOf: (student, subject) => points.get(`${student.id}|${subject.id}`),
-    filled: data.scores.filter((s) => isFilled(s) && byId(data.students, s.student_id)).length,
+    filled: from.scores.filter((s) => isFilled(s) && byId(from.students, s.student_id)).length,
     // On 10 for every subject, like the printed list. Only for who has all the subjects.
     total(student) {
-      if (!data.sees_drafts || data.kind !== 'month') return null;
-      const own = data.subjects.map((x) => [x, scores.get(`${student.id}|${x.id}`)]).filter(([, s]) => isFilled(s));
+      if (!from.sees_drafts || from.kind !== 'month') return null;
+      const own = from.subjects.map((x) => [x, scores.get(`${student.id}|${x.id}`)]).filter(([, s]) => isFilled(s));
       return own.length ? own.reduce((sum, [x, s]) => sum + (s.score ?? 0) * 10 / x.max_score, 0).toFixed(2) : null;
     },
   };
@@ -144,8 +147,8 @@ function drawEnter(panel, title, { scoreOf, filled }) {
 }
 
 // --- Report and ranking -------------------------------------------------------------
-function printButton(label, work) {
-  return el('div', { class: 'print-bar' }, el('button', { type: 'button', class: 'plain', id: 'print-month', onclick: async (event) => {
+function printButton(label, work, id = 'print-month') {
+  return el('div', { class: 'print-bar' }, el('button', { type: 'button', class: 'plain', id, onclick: async (event) => {
     const node = event.currentTarget;
     node.disabled = true;
     try {
@@ -167,14 +170,20 @@ const sexOf = (s) => (s.sex ? t(s.sex === 'M' ? 'male' : 'female') : none());
 
 const gradeMark = (r) => r && el('small', { class: 'grade-mark' }, r.grade);
 
+// A month shows the score that was entered; a semester or year the result on 10.
+function scoreText(kind, s, r) {
+  if (kind !== 'month') return r ? num(r.points.toFixed(2)) : '';
+  if (!s || (s.score === null && s.status === 'scored')) return '';
+  return s.status === 'scored' ? num(s.score) : t(`score_${s.status}`);
+}
+const scoreClass = (kind, s, r) => (r && !r.pass ? 'low' : kind === 'month' && s?.status !== 'scored' ? 'none' : null);
+
 function drawReport(panel, title, klass, period, { scoreOf, pointsOf, resultOf, total }) {
-  // A month shows the score that was entered; a semester or year the result on 10.
   const cell = (student, subject) => {
-    const s = scoreOf(student, subject);
     const r = pointsOf(student, subject);
-    if (data.kind !== 'month') return r ? el('span', { class: r.pass ? null : 'low' }, num(r.points.toFixed(2)), gradeMark(r)) : none();
-    if (!s || (s.score === null && s.status === 'scored')) return none();
-    return el('span', { class: r && !r.pass ? 'low' : s.status === 'scored' ? null : 'none' }, s.status === 'scored' ? num(s.score) : t(`score_${s.status}`), gradeMark(r));
+    const text = scoreText(data.kind, scoreOf(student, subject), r);
+    if (!text) return none();
+    return el('span', { class: scoreClass(data.kind, scoreOf(student, subject), r) }, text, gradeMark(r), withRanks && r?.rank && el('small', { class: 'subject-rank' }, `(${num(r.rank)})`));
   };
   const part = (label, kind, term, month) => {
     const lines = new Map(data.parts.filter((x) => x.kind === kind && x.term_id === term && x.month === month).map((x) => [x.student_id, x]));
@@ -197,6 +206,11 @@ function drawReport(panel, title, klass, period, { scoreOf, pointsOf, resultOf, 
   panel.append(el('h2', {}, title), statusLine(),
     el('p', { class: 'note' }, t(!data.results ? 'report_own_subjects' : data.absent_counts ? 'average_hint' : 'average_hint_absent_out')),
     data.kind === 'month' ? '' : el('p', { class: 'note' }, t(`${data.kind}_subject_hint`)),
+    el('label', { class: 'check' }, el('input', { type: 'checkbox', id: 'with-ranks', checked: withRanks, onchange: (e) => {
+      withRanks = e.target.checked;
+      app.redraw();
+      document.getElementById('with-ranks').focus({ preventScroll: true });
+    } }), el('span', {}, t('show_subject_ranks'))),
     el('div', { class: 'averages month-grid', tabindex: '0', role: 'region', 'aria-label': title }, el('table', {},
       el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, t('student')), el('th', { scope: 'col' }, t('sex')),
         data.subjects.map((s) => (data.kind === 'month' ? subjectHead(s) : el('th', { scope: 'col' }, nameOf(s)))),
@@ -208,6 +222,70 @@ function drawReport(panel, title, klass, period, { scoreOf, pointsOf, resultOf, 
     const list = { klass, period, status: data.status, students: data.students, parts, ends, subjectCell: cell };
     panel.append(printButton('print_list', () => print('list', list, data.students)));
   }
+}
+
+// --- One student ------------------------------------------------------------------
+// What the list of one student says, for the page and for the paper.
+function studentSheet(klass, period, from, found, student) {
+  const r = found.resultOf(student);
+  const ranked = (from.results ?? []).filter((x) => x.rank).length;
+  return {
+    klass,
+    period,
+    student,
+    level: levelOfRow(klass),
+    status: from.status,
+    subjects: from.subjects.map((x) => {
+      const score = found.scoreOf(student, x);
+      const own = found.pointsOf(student, x);
+      return { name: nameOf(x), max: num(from.kind === 'month' ? x.max_score : 10), score: scoreText(from.kind, score, own) || '–', kind: scoreClass(from.kind, score, own),
+        grade: own?.grade ?? '–', rank: own?.rank ? `${num(own.rank)}/${num(own.ranked)}` : '–' };
+    }),
+    facts: [
+      from.kind === 'month' && found.total(student) !== null && [t('total_score'), num(found.total(student))],
+      from.results && [t(`${from.kind}_average`), r?.average ? num(r.average) : r?.missing ? `${t('missing')} ${num(r.missing)}` : '–'],
+      from.results && [t('rank'), r?.rank ? `${num(r.rank)}/${num(ranked)}` : '–'],
+      from.results && [t('grade'), r?.grade ?? '–'],
+      from.kind === 'year' && typeof r?.pass === 'boolean' && [t('result'), t(r.pass ? 'pass' : 'fail')],
+    ].filter(Boolean),
+  };
+}
+
+function drawStudent(panel, title, klass, period, found) {
+  const student = byId(data.students, studentId) ?? data.students[0];
+  const sheetOf = (s) => studentSheet(klass, period, data, found, s);
+  const sheet = sheetOf(student);
+  const level = classes.filter((c) => c.level_id === klass.level_id && c.track_id === klass.track_id);
+  // Every class of the level for the same period; one after the other, not to hurry the server.
+  async function printLevel() {
+    const sheets = [];
+    for (const c of level) {
+      const other = c.id === klass.id ? data : await apiGet(path(c.id));
+      const own = lookups(other);
+      if (other.sees_drafts) sheets.push(...other.students.map((s) => studentSheet(c, period, other, own, s)));
+    }
+    await printStudentScores(sheets, `${levelOfRow(klass)} ${period.label}`);
+  }
+  panel.append(el('h2', {}, title), statusLine(),
+    el('div', { class: 'field student-choice' }, el('label', { for: 'one-student' }, t('student')), select({ id: 'one-student', onchange: (e) => {
+      studentId = e.target.value;
+      app.redraw();
+      document.getElementById('one-student').focus({ preventScroll: true });
+    } }, data.students.map((s) => [s.id, `${s.student_code} ${nameOf(s)}`]), student.id)),
+    data.kind === 'month' ? '' : el('p', { class: 'note' }, t(`${data.kind}_subject_hint`)),
+    el('div', { class: 'averages one-student', tabindex: '0', role: 'region', 'aria-label': title }, el('table', {},
+      el('thead', {}, el('tr', {}, ['subject', 'max_score', 'score', 'grade', 'subject_rank'].map((k) => el('th', { scope: 'col' }, t(k))))),
+      el('tbody', {}, sheet.subjects.map((x) => el('tr', {}, el('th', { scope: 'row' }, el('strong', {}, x.name)),
+        el('td', {}, x.max), el('td', {}, el('span', { class: x.kind }, x.score)), el('td', {}, x.grade), el('td', {}, x.rank)))),
+      sheet.facts.length > 0 && el('tfoot', {}, sheet.facts.map(([label, value]) => el('tr', {}, el('th', { scope: 'row' }, label), el('td', { colspan: 4 }, el('strong', {}, value))))))),
+    el('p', { class: 'note' }, t('subject_rank_hint')));
+  if (!data.sees_drafts) return;
+  const name = `${klass.name} ${period.label}`;
+  panel.append(
+    printButton('print_one_student', () => printStudentScores([sheet], `${name} ${student.student_code} ${nameOf(student)}`), 'print-one'),
+    printButton('print_whole_class', () => printStudentScores(data.students.map(sheetOf), name), 'print-class'),
+    level.length > 1 ? printButton('print_whole_level', printLevel, 'print-level') : '',
+    el('p', { class: 'hint' }, t('save_pdf_hint')));
 }
 
 function drawRanking(panel, title, klass, period, { resultOf, total }) {
@@ -298,9 +376,10 @@ export function render(left, panel) {
     } }, t(name)))));
   const period = periods.find((p) => p.key === choice.period);
   const title = `${t(view)}: ${klass.name}, ${period.label}`;
-  const found = lookups();
+  const found = lookups(data);
   if (view === 'enter_scores') drawEnter(panel, title, found);
   else if (view === 'score_report') drawReport(panel, title, klass, period, found);
+  else if (view === 'student_scores') drawStudent(panel, title, klass, period, found);
   else if (view === 'class_ranking') drawRanking(panel, title, klass, period, found);
   else drawGrades(panel, title, klass, period);
 }

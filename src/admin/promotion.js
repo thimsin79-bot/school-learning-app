@@ -1,7 +1,7 @@
 // Moving the students of a class to the next school year: one level up, or the same level
 // again. The old year keeps its classes, scores and results.
 import { api, apiGet } from '../api.js';
-import { app, button, byId, canLeave, el, form, levelTrackName, nameOf, num, save, select, t } from '../ui/index.js';
+import { app, button, byId, canLeave, day, el, form, levelTrackName, nameOf, num, save, select, t } from '../ui/index.js';
 
 export const needsYear = true;
 export const wide = true;
@@ -93,7 +93,7 @@ function moveForm(klass, placeOf) {
   const { students, next_level_id: next } = found;
   const up = later.filter((c) => c.level_id === next);
   const same = later.filter((c) => placeKey(c) === placeKey(klass));
-  const open = students.filter((s) => !s.placed_in);
+  const open = students.filter((s) => !s.placed_in && !s.finished_on);
   const nextName = klass.name.replace(/\d+/, (n) => String(Number(n) + 1));
   const wants = (kind) => (values) => open.some((s) => values[fieldOf(s.id)] === kind);
   const target = (name, label, list, value, kind) => ({ name, label, list, value,
@@ -114,7 +114,7 @@ function moveForm(klass, placeOf) {
       el('div', { class: 'choosers' }, targets.map((f) => el('div', { class: 'field', 'data-field': f.name },
         el('label', { for: `f-${f.name}` }, t(f.label)),
         select({ id: `f-${f.name}`, name: f.name }, [['', t(f.list.length ? 'choose' : 'no_class_there')], ...f.list.map((c) => [c.id, `${c.name} (${placeOf(c)})`])], f.value)))),
-      !next && el('p', { class: 'hint' }, t('highest_level')),
+      !next && el('p', { class: 'hint' }, t('highest_level'), ' ', el('a', { href: '#graduates' }, t('graduates'))),
       next && open.length > 0 && el('div', { class: 'tools' }, button('all_move_up', () => {
         for (const s of open) node.elements[fieldOf(s.id)].value = 'up';
         node.dispatchEvent(new Event('input', { bubbles: true }));
@@ -124,8 +124,8 @@ function moveForm(klass, placeOf) {
         el('tbody', {}, students.map((s) => el('tr', {},
           el('th', { scope: 'row', id: `name-${s.id}` }, el('strong', {}, nameOf(s)), el('small', {}, s.student_code)),
           el('td', { class: 'average' }, result(s)),
-          el('td', { class: 'score', 'data-field': fieldOf(s.id) }, s.placed_in
-            ? el('span', { class: 'tag new' }, `${t('placed_in')} ${s.placed_in}`)
+          el('td', { class: 'score', 'data-field': fieldOf(s.id) }, s.placed_in || s.finished_on
+            ? el('span', { class: 'tag new' }, s.placed_in ? `${t('placed_in')} ${s.placed_in}` : `${t('finished_school')} ${day(s.finished_on)}`)
             : select({ name: fieldOf(s.id), 'aria-labelledby': `name-${s.id}` }, moves, '')))))),
     ],
     onSubmit: (values) => save(async () => {

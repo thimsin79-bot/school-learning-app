@@ -52,13 +52,20 @@
   #print .roster td.remarks { min-width: 24mm; }
 
   /* Report card: small enough for 14 subjects and the signatures on one page */
-  #print .card { font-size: 9.5pt; line-height: 1.45; }
+  #print .card { padding: 0; border: 0; border-radius: 0; font-size: 9.5pt; line-height: 1.45; } /* not the card of the dashboard */
   #print .card :is(th, td) { padding: 0.3mm 1.5mm; }
   #print .card h2 { margin-top: 2mm; font-size: 10pt; line-height: 1.8; }
   #print .card h1 { line-height: 1.8; }
   #print .card .draft { margin-block: 1mm; }
   #print .card .three { grid-template-columns: repeat(3, 1fr); gap: 0.5mm 6mm; }
   #print .card td[rowspan] { vertical-align: middle; }
+
+  /* Scores of one student */
+  #print .score-page { font-size: 11pt; line-height: 1.6; }
+  #print .score-page table { margin-top: 4mm; }
+  #print .score-page :is(th, td) { padding: 0.9mm 1.5mm; }
+  #print .score-page .sums { margin-top: 4mm; }
+  #print .subject-rank { margin-left: 0.5mm; font-size: 7.5pt; }
 
   /* The week of a class or teacher */
   #print .week-paper { font-size: 11pt; }

@@ -47,6 +47,8 @@ const DB_ERRORS = {
   TT001: [400, 'bad_timetable'],
   // Raised by the grading rules.
   GR001: [409, 'rules_locked'],
+  // Raised by the rules for finishing school.
+  GD001: [400, 'wrong_level'],
   // Raised by the teacher rules.
   TR001: [400, 'wrong_stage'],
   TR002: [409, 'stage_in_use'],

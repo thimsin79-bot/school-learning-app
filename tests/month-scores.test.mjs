@@ -154,3 +154,23 @@ test('exempt and absent: left out, or counted as 0 as the year says', async () =
   // The average of the class agrees: 4 subjects with 7 and one 0.
   assert.equal((await call(ADMIN, 'GET', where)).results[0].average, '5.60');
 });
+
+test('the rank in each subject: shared when equal, none while a score is missing, exempt left out', async () => {
+  const where = `/classes/${C7}/month-scores/${T1}/3`; // month 3 has no scores yet
+  const ranks = async (who = HOMEROOM) => (await call(who, 'GET', where)).subject_results.filter((r) => r.subject_id === ids.math)
+    .map((r) => [r.student_id, r.rank, r.ranked]).sort();
+  const set = async (marks) => {
+    const now = (await call(ADMIN, 'GET', where)).scores;
+    await call(MATH_T, 'PUT', where, { scores: marks.map(([id, score, status = 'scored']) => mark(id, ids.math, score,
+      { status, seen: now.find((s) => s.student_id === id && s.subject_id === ids.math)?.seen ?? null })) });
+  };
+  await set([[S1, 9], [S2, 7]]);
+  assert.deepEqual(await ranks(), [[S1, null, 2], [S2, null, 2]]);
+  await set([[S3, 9]]);
+  assert.deepEqual(await ranks(), [[S1, 1, 3], [S2, 3, 3], [S3, 1, 3]]);
+  assert.deepEqual(await ranks(MATH_T), await ranks(), 'the teacher of the subject sees the same');
+  await set([[S1, null, 'exempt']]);
+  assert.deepEqual(await ranks(), [[S2, 2, 2], [S3, 1, 2]]);
+  const year = await call(HOMEROOM, 'GET', `/classes/${CK}/month-scores`);
+  assert.ok(year.subject_results.every((r) => r.rank === 1 && r.ranked === 1), 'also for the year, and kindergarten');
+});

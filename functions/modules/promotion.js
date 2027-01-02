@@ -5,6 +5,17 @@ import { many, one } from '../core/db.js';
 import { ApiError } from '../core/errors.js';
 import { uuid } from '../core/validate.js';
 
+// SQL for the year result of each student of a class: the locked one, or else the live one.
+// klass is written in the code, never text from a request.
+export const yearResults = (klass) => `
+  select r.student_id, r.average, r.pass from public.results r
+  join public.result_periods p on p.id = r.result_period_id
+  where p.class_id = ${klass} and p.type = 'year' and p.status <> 'draft'
+  union all
+  select l.student_id, l.average, l.pass from public.live_results(${klass}) l
+  where l.kind = 'year' and not exists (select 1 from public.result_periods p
+    where p.class_id = ${klass} and p.type = 'year' and p.status <> 'draft')`;
+
 // The old class with the place of its level, and the later year.
 async function readPlace(db, classId, yearId) {
   const place = await one(db, `
@@ -24,19 +35,13 @@ async function seePromotion(db, { params }) {
   const { next_level_id } = await readPlace(db, params.id, params.year);
   const students = await many(db, `
     select s.id, s.student_code, s.full_name_km, s.full_name_en,
-           round(x.average, 2)::text as average, x.pass, c.name as placed_in
+           round(x.average, 2)::text as average, x.pass, c.name as placed_in, g.finished_on::text as finished_on
     from public.enrollments e
     join public.students s on s.id = e.student_id
-    left join (
-      select r.student_id, r.average, r.pass from public.results r
-      join public.result_periods p on p.id = r.result_period_id
-      where p.class_id = $1 and p.type = 'year' and p.status <> 'draft'
-      union all
-      select l.student_id, l.average, l.pass from public.live_results($1) l
-      where l.kind = 'year' and not exists (select 1 from public.result_periods p
-        where p.class_id = $1 and p.type = 'year' and p.status <> 'draft')) x on x.student_id = s.id
+    left join (${yearResults('$1')}) x on x.student_id = s.id
     left join public.enrollments n on n.student_id = s.id and n.academic_year_id = $2 and n.status = 'active'
     left join public.classes c on c.id = n.class_id
+    left join public.graduates g on g.student_id = s.id
     where e.class_id = $1 and e.status = 'active'
     order by s.student_code`, [params.id, params.year]);
   return { next_level_id, students };
@@ -63,6 +68,9 @@ async function promote(db, { params, body }) {
   const placed = await many(db, `select student_id as id from public.enrollments
     where academic_year_id = $1 and status = 'active' and student_id = any($2::uuid[])`, [year, ids]);
   if (placed.length) throw new ApiError(409, 'already_placed', placed.map((s) => s.id));
+
+  const finished = await many(db, 'select student_id as id from public.graduates where student_id = any($1::uuid[])', [ids]);
+  if (finished.length) throw new ApiError(409, 'already_finished', finished.map((s) => s.id));
 
   await db.query(`
     insert into public.enrollments (student_id, class_id, academic_year_id, start_date)
