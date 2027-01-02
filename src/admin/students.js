@@ -144,7 +144,7 @@ function renderForm(left, panel) {
   panel.append(addCopyButton(form({
     key: `student:${s?.id ?? 'new'}`,
     title: s ? t('edit_student') : t('add_student'),
-    serverErrors: { duplicate: ['student_code'], bad_code: ['student_code'] },
+    serverErrors: { duplicate: ['student_code'], bad_code: ['student_code'], start_before_birth: ['joined_on'] },
     fields: [
       { name: 'class_id', label: t('class'), type: 'select', hint: classes.length ? null : t('no_classes'),
         options: [['', t('no_class')], ...classes.map((c) => [c.id, `${c.name} (${levelOf(c)})`])], value: s ? s.class_id : newClass() },

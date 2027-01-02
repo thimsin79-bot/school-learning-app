@@ -28,6 +28,7 @@ export function readDetails(raw, readDate = (v) => (isDate(v) ? v : null)) {
   }
   return { details, errors: [...errors] };
 }
+export const joinedAfterBirth = (joined, birth) => !joined || !birth || joined > birth;
 export const datesInOrder = (d) => !d.joined_on || !d.left_on || d.left_on >= d.joined_on;
 
 // list: [{ student_id, ...details }]
@@ -38,9 +39,15 @@ export const writeDetails = (db, list) => db.query(
 
 // From the form. A request without details leaves them as they are.
 export async function saveDetails(db, studentId, raw) {
-  if (raw == null) return;
-  const { details, errors } = readDetails(raw);
-  if (errors.length) throw new ApiError(400, errors[0]);
-  if (!datesInOrder(details)) throw new ApiError(400, 'date_order');
-  await writeDetails(db, [{ student_id: studentId, ...details }]);
+  if (raw != null) {
+    const { details, errors } = readDetails(raw);
+    if (errors.length) throw new ApiError(400, errors[0]);
+    if (!datesInOrder(details)) throw new ApiError(400, 'date_order');
+    await writeDetails(db, [{ student_id: studentId, ...details }]);
+  }
+  // Read back, because the birth date may have changed without the details.
+  const { rows: [dates] } = await db.query(
+    `select d.joined_on::text as joined, s.birth_date::text as birth
+     from public.students s join public.student_details d on d.student_id = s.id where s.id = $1`, [studentId]);
+  if (!joinedAfterBirth(dates?.joined, dates?.birth)) throw new ApiError(400, 'start_before_birth');
 }

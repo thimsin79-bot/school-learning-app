@@ -757,5 +757,6 @@
   "year_subject_hint": "Subject score = (semester 1 + semester 2) ÷ 2. Shown once all scores are there.",
   "ranking_none": "There is no ranking for this period yet.",
   "subject_grades_hint": "How many students have each grade. The grades use the marks on the Settings page.",
-  "print_subject_grades": "Grades by subject PDF"
+  "print_subject_grades": "Grades by subject PDF",
+  "row_start_before_birth": "The joining date must be after the date of birth."
 }

@@ -2,7 +2,7 @@
 // same row-by-row report as a preview. A real import writes all rows or none.
 import { latinDigits } from '../../src/digits.js';
 import { ApiError } from '../core/errors.js';
-import { DETAILS_JSON, datesInOrder, readDetails, writeDetails } from './student-details.js';
+import { DETAILS_JSON, datesInOrder, joinedAfterBirth, readDetails, writeDetails } from './student-details.js';
 import { isDate, studentCode, uuid } from '../core/validate.js';
 
 const MAX_ROWS = 500;
@@ -107,6 +107,7 @@ export async function importStudents(db, { class_id, rows, dry_run }) {
     } : row;
     const allDetails = Object.fromEntries(Object.entries(details).map(([k, v]) => [k, v ?? old?.details?.[k] ?? null]));
     if (!datesInOrder(allDetails)) errors.push('date_order');
+    if (!joinedAfterBirth(allDetails.joined_on, merged.birth_date)) errors.push('start_before_birth');
     const changed = old && (['full_name_km', 'full_name_en', 'sex', 'birth_date'].some((k) => merged[k] !== old[k])
       || Object.entries(allDetails).some(([k, v]) => v !== (old.details?.[k] ?? null)));
 

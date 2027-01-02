@@ -36,7 +36,7 @@ function edit(panel, s) {
   panel.append(addCopyButton(form({
     key: `class-student:${s?.id ?? 'new'}`,
     title: s ? nameOf(s) : t('add_student'),
-    serverErrors: { duplicate: ['student_code', 'err_code_taken'], bad_code: ['student_code'] },
+    serverErrors: { duplicate: ['student_code', 'err_code_taken'], bad_code: ['student_code'], start_before_birth: ['joined_on'] },
     fields: [
       !s && { name: 'class_id', label: t('class'), type: 'select', required: true, value: byId(own, filter)?.id ?? own[0].id, options: own.map((c) => [c.id, c.name]) },
       !s && codeField(),

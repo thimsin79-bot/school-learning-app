@@ -121,3 +121,25 @@ test('5: a phone number in Khmer digits is accepted and saved in Latin digits', 
   const { check } = detailFields({}).flatMap((f) => f.fields ?? f).find((f) => f.name === 'guardian_phone');
   assert.deepEqual([check('០១២៣៤៥៦៧៨'), check('012345678'), check('០១២')], [null, null, 'err_bad_phone']);
 });
+
+test('6: the joining date must be after the birth date', async () => {
+  await refuses(put({ details: { joined_on: '2001-01-01' } }), 'start_before_birth');
+  await refuses(put({ details: { joined_on: '2012-03-15' } }), 'start_before_birth');
+  await put({ birth_date: null, details: { joined_on: '2001-01-01' } }); // one of the two may be empty
+  await refuses(put({}), 'start_before_birth'); // the birth date alone is checked with the saved joining date
+  await refuses(call(HOME_T, 'PUT', `/classes/${C9}/students/${S2}`, { ...base }), 'start_before_birth');
+  await put({ details: { joined_on: null } });
+  await put({ details: { joined_on: '2018-10-01' } });
+  await refuses(call(HOME_T, 'POST', `/classes/${C9}/students`, { ...base, student_code: 'J-1', details: { joined_on: '2001-01-01' } }), 'start_before_birth');
+
+  const old = { student_code: 'TEST-9A-10', full_name_km: 'តេស្ត ខ' };
+  const errors = async (r) => (await load([{ ...old, ...r }])).rows[0].errors;
+  assert.deepEqual(await errors({ details: { joined_on: '1/1/2001' } }), ['start_before_birth']);
+  assert.deepEqual(await errors({ birth_date: '1/1/2020' }), ['start_before_birth'], 'with what is saved');
+  assert.deepEqual(await errors({ details: { joined_on: '1/10/2019' } }), []);
+
+  const { detailFields } = await import('../src/shared/roster.js');
+  const { check } = detailFields({}).flatMap((f) => f.fields ?? f).find((f) => f.name === 'joined_on');
+  assert.deepEqual(['2012-03-15', '2012-03-16'].map((v) => check(v, { birth_date: '2012-03-15' })), ['err_start_before_birth', null]);
+  assert.equal(check('2001-01-01', { birth_date: '' }), null);
+});

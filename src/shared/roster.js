@@ -6,6 +6,7 @@ import { DETAIL_GROUPS, DETAILS, isPhone } from '../student-fields.js';
 
 const CHECKS = {
   tel: (v) => (isPhone(latinDigits(v)) ? null : 'err_bad_phone'),
+  joined_on: (v, all) => (all.birth_date && v <= all.birth_date ? 'err_start_before_birth' : null),
   left_on: (v, all) => (all.joined_on && v < all.joined_on ? 'err_left_before' : null),
 };
 
