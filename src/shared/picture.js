@@ -1,10 +1,10 @@
-// A small picture in a form: the school logo or the photo of a teacher.
+// A small picture in a form: the school logo. For photos of people see photo.js.
 import { button, el, t } from '../ui/index.js';
 
 const SIDES = [400, 280, 200, 120]; // tried in this order until the picture is small enough
 const MAX_LENGTH = 150_000; // same limit as the API
 
-async function smallPicture(file, type) {
+async function smallPicture(file) {
   const picture = await createImageBitmap(file, { imageOrientation: 'from-image' });
   for (const side of SIDES) {
     const scale = Math.min(1, side / Math.max(picture.width, picture.height));
@@ -12,18 +12,14 @@ async function smallPicture(file, type) {
     canvas.width = Math.max(1, Math.round(picture.width * scale));
     canvas.height = Math.max(1, Math.round(picture.height * scale));
     const pen = canvas.getContext('2d');
-    if (type === 'image/jpeg') { // clear parts would become black
-      pen.fillStyle = '#fff';
-      pen.fillRect(0, 0, canvas.width, canvas.height);
-    }
     pen.drawImage(picture, 0, 0, canvas.width, canvas.height);
-    const data = canvas.toDataURL(type, 0.85);
+    const data = canvas.toDataURL('image/png');
     if (data.length <= MAX_LENGTH) return data;
   }
   throw new Error('too big');
 }
 
-// name: 'logo' (PNG, keeps clear parts) or 'photo' (JPEG). The picture sits in a hidden
+// name: 'logo'. PNG keeps its clear parts. The picture sits in a hidden
 // box of the form, so it is saved and watched for changes like the other boxes.
 export function pictureField(name, current) {
   const value = el('input', { type: 'hidden', name, value: current ?? '' });
@@ -42,7 +38,7 @@ export function pictureField(name, current) {
       problem.textContent = '';
       if (!file.files[0]) return;
       try {
-        value.value = await smallPicture(file.files[0], name === 'photo' ? 'image/jpeg' : 'image/png');
+        value.value = await smallPicture(file.files[0]);
       } catch { problem.textContent = t('err_bad_picture'); }
       show();
     } });

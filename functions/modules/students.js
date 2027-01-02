@@ -4,6 +4,7 @@ import { admin, needAccountRole } from '../core/access.js';
 import { many, one } from '../core/db.js';
 import { ApiError } from '../core/errors.js';
 import { DETAILS_JSON, saveDetails } from './student-details.js';
+import { savePhoto, studentPhoto } from './student-photos.js';
 import { importStudents } from './student-import.js';
 import { birthDate, optionalText, optionalUuid, sex, studentCode, text, uuid } from '../core/validate.js';
 
@@ -29,6 +30,7 @@ async function saveClassStudent(db, { params, body }) {
   const saved = await one(db, 'select public.save_class_student($1, $2, $3, $4, $5, $6, $7) as id', [params.id, params.student ?? null,
     params.student ? null : studentCode(body.student_code), text(body.full_name_km), optionalText(body.full_name_en), sex(body.sex), birth]);
   await saveDetails(db, saved.id, body.details);
+  await savePhoto(db, saved.id, body.photo);
   return saved;
 }
 
@@ -82,6 +84,7 @@ async function createStudent(db, { body }) {
      values ($1, $2, $3, $4, $5, $6) returning id`, await readStudent(db, body));
   await setStudentClass(db, id, optionalUuid(body.academic_year_id), optionalUuid(body.class_id));
   await saveDetails(db, id, body.details);
+  await savePhoto(db, id, body.photo);
   return { id };
 }
 
@@ -92,6 +95,7 @@ async function updateStudent(db, { params, body }) {
     [params.id, ...(await readStudent(db, body))]);
   await setStudentClass(db, params.id, optionalUuid(body.academic_year_id), optionalUuid(body.class_id));
   await saveDetails(db, params.id, body.details);
+  await savePhoto(db, params.id, body.photo);
   return { id: params.id };
 }
 
@@ -111,6 +115,7 @@ const deleteGuardian = (db, { params }) => one(db,
 
 export const STUDENT_ROUTES = [
   ['GET', '/students', students],
+  ['GET', '/students/:id/photo', studentPhoto],
   ['GET', '/years/:id/students', admin(yearStudents)],
   ['GET', '/homeroom/classes', homeroomClasses],
   ['POST', '/classes/:id/students', saveClassStudent],

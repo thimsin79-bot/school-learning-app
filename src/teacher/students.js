@@ -2,6 +2,7 @@
 // homeroom teacher, who manages the students of the class.
 import { api, apiGet } from '../api.js';
 import { addCopyButton, codeField, detailFields, drawNotice, drawStudents, findStudents, personFields, splitDetails } from '../shared/roster.js';
+import { addStudentPhoto, photoChange } from '../shared/photo.js';
 import { printRoster } from '../shared/print.js';
 import { app, button, byId, day, el, form, nameOf, pick, remove, save, select, t } from '../ui/index.js';
 
@@ -33,7 +34,7 @@ export function enter() { show(null); } // the tab opens the table
 // Add a student, or change the names, sex and birth date. The code and the
 // login account belong to the admin.
 function edit(panel, s) {
-  panel.append(addCopyButton(form({
+  panel.append(addStudentPhoto(addCopyButton(form({
     key: `class-student:${s?.id ?? 'new'}`,
     title: s ? nameOf(s) : t('add_student'),
     serverErrors: { duplicate: ['student_code', 'err_code_taken'], bad_code: ['student_code'], start_before_birth: ['joined_on'] },
@@ -44,12 +45,12 @@ function edit(panel, s) {
       ...detailFields(s?.details),
     ],
     onSubmit: (values) => save(async () => {
-      const v = splitDetails(values);
+      const v = splitDetails(photoChange(values));
       await (s ? api('PUT', `/classes/${s.class_id}/students/${s.id}`, v) : api('POST', `/classes/${v.class_id}/students`, v));
       show(null); // saved: back to the list
       return v.full_name_km;
     }),
-  })));
+  })), s?.id));
   if (!s) return;
   panel.append(el('p', { class: 'hint' }, `${t('student_code')} ${s.student_code}, ${t('class')} ${s.class_name}`),
     button('remove_from_class', () => remove(`${t('remove_from_class')}: ${s.full_name_km} (${s.student_code})? ${t('remove_from_class_hint')}`, async () => {

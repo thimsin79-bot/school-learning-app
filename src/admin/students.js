@@ -2,6 +2,7 @@
 import { api, apiGet } from '../api.js';
 import { decodeFile, readStudents, TEMPLATE } from '../csv.js';
 import { addCopyButton, codeField, detailFields, drawNotice, drawStudents, findStudents, personFields, splitDetails } from '../shared/roster.js';
+import { addStudentPhoto, photoChange } from '../shared/photo.js';
 import { printRoster } from '../shared/print.js';
 import { app, button, byId, canLeave, day, el, errorKey, form, levelTracks, num, pick, remove, save, select, t, userOption, usersWithRole } from '../ui/index.js';
 
@@ -148,7 +149,7 @@ function renderForm(left, panel) {
 
   const s = mode.type === 'edit' ? byId(students, mode.id) : null;
   const taken = new Set(students.filter((x) => x.id !== s?.id).map((x) => x.auth_user_id));
-  panel.append(addCopyButton(form({
+  panel.append(addStudentPhoto(addCopyButton(form({
     key: `student:${s?.id ?? 'new'}`,
     title: s ? t('edit_student') : t('add_student'),
     serverErrors: { duplicate: ['student_code'], bad_code: ['student_code'], start_before_birth: ['joined_on'] },
@@ -163,7 +164,7 @@ function renderForm(left, panel) {
     ],
     onSubmit: async (v) => {
       const ok = await save(async () => {
-        await api(s ? 'PUT' : 'POST', s ? `/students/${s.id}` : '/students', { ...splitDetails(v), academic_year_id: app.yearId });
+        await api(s ? 'PUT' : 'POST', s ? `/students/${s.id}` : '/students', { ...splitDetails(photoChange(v)), academic_year_id: app.yearId });
         if (!s) lastClass = v.class_id; // the next student is often of the same class
         setMode({ type: 'students' }); // saved: back to the list
         return v.full_name_km;
@@ -174,7 +175,7 @@ function renderForm(left, panel) {
       }
       return ok;
     },
-  })));
+  })), s?.id));
   if (!s) return;
 
   const linked = new Set(s.guardians.map((g) => g.parent_user_id));

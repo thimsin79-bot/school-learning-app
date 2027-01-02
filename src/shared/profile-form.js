@@ -1,5 +1,5 @@
 // The profile of a teacher, for the teacher in person and for the admin.
-import { pictureField } from './picture.js';
+import { photoField } from './photo.js';
 import { day, el, form, nameOf, t } from '../ui/index.js';
 import { latinDigits } from '../digits.js';
 import { isPhone } from '../student-fields.js';
@@ -31,7 +31,7 @@ export function profileForm(teacher, { isAdmin, onSubmit }) {
     ],
     onSubmit,
   });
-  node.querySelector('h2').after(el('p', { class: 'hint' }, t(isAdmin ? 'teacher_profile_hint' : 'profile_hint')), pictureField('photo', teacher.photo));
+  node.querySelector('h2').after(el('p', { class: 'hint' }, t(isAdmin ? 'teacher_profile_hint' : 'profile_hint')), photoField({ current: teacher.photo }));
   return node;
 }
 

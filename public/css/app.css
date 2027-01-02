@@ -628,7 +628,19 @@ form:has([name='role']):not(:has([name='role'][value='teacher']:checked)) .stage
 .create .field.marks legend { grid-column: 1 / -1; }
 .picture-box { display: flex; align-items: center; gap: 1rem; min-height: 5rem; margin-bottom: 0.5rem; }
 .picture-box img { max-width: 10rem; max-height: 5rem; object-fit: contain; }
-.picture-field.photo img { max-width: 6rem; max-height: 7.5rem; border-radius: 6px; }
+.picture-field.photo img { width: 6rem; height: 9rem; max-width: none; max-height: none; object-fit: cover; border: 1px solid var(--rule); border-radius: 6px; }
+.photo-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.photo-editor { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; margin-bottom: 0.75rem; }
+.photo-editor canvas { width: 12rem; height: 18rem; border: 1px solid var(--edge); border-radius: 6px; cursor: move; touch-action: none; }
+.photo-tools { flex: 1 1 15rem; max-width: 26rem; }
+.photo-tools p { margin: 0 0 0.5rem; }
+.photo-tools .label { margin-top: 0.5rem; font-weight: 600; }
+.photo-tools input[type='range'] { width: 100%; min-height: 2.75rem; margin: 0; padding: 0; accent-color: var(--uniform); }
+.backs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem; }
+.backs button { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 0.875rem; border: 1px solid var(--edge); border-radius: 6px; background: var(--page); font: inherit; cursor: pointer; }
+.backs button[aria-pressed='true'] { border-color: var(--uniform); box-shadow: inset 0 0 0 1px var(--uniform); background: var(--tint); font-weight: 600; }
+.backs :is(.white, .blue)::before { content: ''; width: 1.25rem; height: 1.25rem; border: 1px solid var(--edge); border-radius: 4px; background: #fff; }
+.backs .blue::before { background: #438edb; }
 .picture-field.photo { grid-column: 1 / -1; }
 .picture-field.logo { display: grid; justify-items: center; padding: 1rem; border: 1px solid var(--rule); border-radius: 8px; text-align: center; }
 .picture-field.logo .picture-box { flex-direction: column; justify-content: center; gap: 0.5rem; }
