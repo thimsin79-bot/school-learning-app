@@ -1,5 +1,6 @@
 // Import a class list. With dryRun, nothing is written: the caller gets the
 // same row-by-row report as a preview. A real import writes all rows or none.
+import { latinDigits } from '../../src/digits.js';
 import { ApiError } from '../core/errors.js';
 import { DETAILS_JSON, datesInOrder, readDetails, writeDetails } from './student-details.js';
 import { isDate, studentCode, uuid } from '../core/validate.js';
@@ -9,8 +10,9 @@ const SEX = { m: 'M', male: 'M', ប្រុស: 'M', ប: 'M', f: 'F', female:
 
 const clean = (value) => (typeof value === 'string' ? value.trim() : '');
 
-// Accepts 2015-03-09, 9/3/2015 and 09-03-15 (day first, as written in Cambodia).
-function readDate(value) {
+// Accepts 2015-03-09, 9/3/2015 and 09-03-15 (day first, as written in Cambodia), also in Khmer digits.
+function readDate(text) {
+  const value = latinDigits(text);
   const dayFirst = value.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})$/);
   const iso = dayFirst
     ? `${dayFirst[3].padStart(4, '20')}-${dayFirst[2].padStart(2, '0')}-${dayFirst[1].padStart(2, '0')}`

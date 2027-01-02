@@ -95,3 +95,14 @@ test('3: the call link uses only the first of two numbers', async () => {
   assert.equal(await link('012 000 001 / 012 000 002'), 'tel:012000001');
   assert.equal(await link('+855 12 000 001'), 'tel:+85512000001');
 });
+
+test('4: the import reads dates in Khmer digits, day first', async () => {
+  const read = async (birth_date, details = {}) => (await load([{ student_code: 'D-1', full_name_km: 'ថ្មី', birth_date, details }])).rows[0];
+  for (const text of ['១៥/០៣/២០១២', '15/03/2012', '2012-03-15', '២០១២-០៣-១៥', '១៥-៣-១២']) {
+    const { birth_date, errors } = await read(text);
+    assert.deepEqual([birth_date, errors], ['2012-03-15', []], text);
+  }
+  const { details, errors } = await read('', { joined_on: '០១/១០/២០២៥', left_on: '៣០/០៦/២០២៦' });
+  assert.deepEqual([details.joined_on, details.left_on, errors], ['2025-10-01', '2026-06-30', []]);
+  assert.deepEqual((await read('៣១/០២/២០១២')).errors, ['bad_birth_date']);
+});

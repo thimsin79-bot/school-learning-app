@@ -1,6 +1,7 @@
 // Scores: one table for a class, a subject, and a monthly test or semester exam.
 // The API and the database decide who may read and write; this only draws it.
 import { api, apiGet } from '../api.js';
+import { latinDigits } from '../digits.js';
 import { app, byId, canLeave, el, form, nameOf, num, save, select, t } from '../ui/index.js';
 
 export const wide = true;
@@ -49,7 +50,7 @@ export async function load() {
 
 // "7,5" and Khmer digits are fine. Returns null for empty, undefined if it is not a score.
 export function readScore(text, max) {
-  const plain = text.trim().replace(/[០-៩]/g, (d) => '០១២៣៤៥៦៧៨៩'.indexOf(d)).replace(',', '.');
+  const plain = latinDigits(text.trim()).replace(',', '.');
   if (!plain) return null;
   if (!/^\d{1,6}(\.\d{1,2})?$/.test(plain) || Number(plain) > max) return undefined;
   return Number(plain);
