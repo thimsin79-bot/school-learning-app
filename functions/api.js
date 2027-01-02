@@ -107,7 +107,7 @@ const handler = {
       return json(request, 200, data);
     } catch (err) {
       const known = toApiError(err);
-      if (known) return json(request, known.status, { error: known.code, rows: known.rows });
+      if (known) return json(request, known.status, { error: known.code, rows: known.rows, used_by: known.used_by });
       console.error('request failed', err.code ?? err.message);
       return json(request, 500, { error: 'server_error' });
     }

@@ -24,7 +24,7 @@ function drawMenu() {
     else a.removeAttribute('aria-current');
   });
   const all = [...app.setup?.years ?? []].sort((a, b) => b.is_current - a.is_current); // the current one first
-  const title = document.querySelector(':is(.tabs, .bar) [aria-current]')?.textContent ?? t('main_menu'); // #home has no link here
+  const title = document.querySelector(':is(.tabs, .bar) [aria-current]')?.textContent ?? t('main_menu');
   $('menu-btn').textContent = title;
   $('menu-btn').setAttribute('aria-label', `${t('main_menu')}: ${title}`);
   document.querySelector('.tabs').setAttribute('aria-label', t('main_menu'));

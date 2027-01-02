@@ -95,6 +95,7 @@ h2 { font-size: 1.1875rem; color: var(--uniform); }
 .bar #logout-btn:hover { background: var(--tint); }
 /* A page opened from the top bar: only its icon on phones */
 .bar-page { flex: none; display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-width: 44px; min-height: 44px; margin-left: auto; padding: 0 0.5rem; border-radius: 6px; line-height: 1.4; color: var(--uniform); text-decoration: none; white-space: nowrap; }
+.bar-page + .bar-page { margin-left: 0; }
 .bar-page:is(:hover, [aria-current]) { background: var(--tint); }
 .account .bar-page span { display: block; color: inherit; }
 @media (max-width: 639px) { .account .bar-page span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
@@ -503,6 +504,7 @@ form:has([name='role']):not(:has([name='role'][value='teacher']:checked)) .stage
 .grade small { font-size: 0.9375rem; color: var(--ink-soft); }
 .functions { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 0.5rem; }
 .stage > .functions { margin-top: 0.625rem; }
+.welcome { margin: 0.25rem 0 0.75rem; }
 .functions > * { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.125rem; min-height: 64px; padding: 0.375rem 0.5rem; border-radius: 6px; line-height: 1.4; text-align: center; }
 .functions a { background: var(--field); font-weight: 600; color: var(--uniform); text-decoration: none; }
 .functions a:hover { background: var(--tint); }
@@ -513,6 +515,8 @@ form:has([name='role']):not(:has([name='role'][value='teacher']:checked)) .stage
   .functions > * { padding-inline: 0.125rem; font-size: clamp(0.9375rem, 1.3vw, 1.0625rem); }
   .stage > .functions { padding-left: 14rem; }
 }
+
+@media (min-width: 1280px) { .modules { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
 
 /* The main menu again, folded under the pages of the sidebar */
 .levels { margin-top: 0.25rem; padding-top: 0.25rem; border-top: 1px solid var(--rule); }

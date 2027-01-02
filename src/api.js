@@ -34,7 +34,7 @@ export async function api(method, path, body) {
   const answer = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 401) token = null;
-    throw Object.assign(new Error(`${method} ${path} answered ${res.status}`), { code: answer.error ?? 'server_error', rows: answer.rows });
+    throw Object.assign(new Error(`${method} ${path} answered ${res.status}`), { code: answer.error ?? 'server_error', rows: answer.rows, used_by: answer.used_by });
   }
   return answer;
 }

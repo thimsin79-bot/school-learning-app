@@ -1,11 +1,12 @@
-// The main menu, on its own page and folded in the sidebar.
+// The home page (every module, then the functions by level or class), and the same
+// functions folded in the sidebar.
 // sections: [{ name, rows: [{ id, name, note, links: [{ page, open }] }] }]
 // open chooses the class or level on that page; without it the function is off,
 // and hint of the row says what to do first.
-import { app, canLeave, el, t } from '../ui/index.js';
+import { app, byId, canLeave, el, num, t } from '../ui/index.js';
 
 let openRow = null; // the row that is unfolded at the side
-let openTile = null; // the level that is open on the main menu
+let openTile = null; // the level that is open on the home page
 const MANY = 6; // with more rows than this, only the names are shown at first
 
 const links = (row) => [
@@ -45,14 +46,21 @@ function tiles(rows) {
   ];
 }
 
-export function drawPage(left, panel, sections) {
+// The modules are the pages of the sidebar, so a new page is here too.
+const modules = () => [...document.querySelectorAll('.tabs a')].map((a) => el('a', { href: a.hash }, a.textContent));
+
+export function drawPage(left, panel, all) {
+  const sections = all.filter((s) => s.rows.some((row) => row.name)); // the rest is in the modules
+  const year = byId(app.setup.years ?? [], app.yearId);
   panel.hidden = true;
   const isLong = sections.flatMap((s) => s.rows).length > MANY;
   left.append(
-    el('div', { class: 'register-head' }, el('h2', {}, t('main_menu'))),
+    el('div', { class: 'register-head' }, el('h2', {}, t('home'))),
+    el('p', { class: 'welcome' }, `${t('welcome')} `, el('strong', {}, app.user.name || app.user.email), year && ` – ${t('year')} ${num(year.name)}`),
+    el('nav', { class: 'functions modules', 'aria-label': t('home') }, modules()),
     sections.length ? '' : el('p', { class: 'note' }, t('no_class_yet')),
     ...sections.map((s) => el('section', { class: 'stage' }, s.name && el('h3', {}, s.name),
-      isLong && s.rows[0].name ? tiles(s.rows) : el('ul', { class: 'grades' }, s.rows.map((row) => el('li', {},
+      isLong ? tiles(s.rows) : el('ul', { class: 'grades' }, s.rows.map((row) => el('li', {},
         el('div', { class: 'grade' }, row.name && words(row)), el('div', {}, links(row))))))));
 }
 

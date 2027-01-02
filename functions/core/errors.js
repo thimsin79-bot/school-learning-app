@@ -56,5 +56,9 @@ const DB_ERRORS = {
 export function toApiError(err) {
   if (err instanceof ApiError) return err;
   const known = DB_ERRORS[err?.code];
-  return known ? new ApiError(...known) : null;
+  if (!known) return null;
+  const error = new ApiError(...known);
+  // Which table still holds rows of the thing to delete, so the page can say why.
+  if (error.code === 'in_use' && /^update or delete/.test(err.message)) error.used_by = err.table;
+  return error;
 }
