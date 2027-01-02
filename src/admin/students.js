@@ -123,6 +123,7 @@ function renderStudents(left, panel) {
     withFamily: true,
     empty: t('empty_admin'),
     search: { value: search, onChange: (value) => { search = value; } },
+    scope: filter,
     tools: [
       classChooser(),
       button('add_student', () => openForm({ type: 'add' })),

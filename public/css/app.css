@@ -655,6 +655,13 @@ form:has([name='role']):not(:has([name='role'][value='teacher']:checked)) .stage
   .actions { margin: 0.75rem -1.25rem 0; padding: 0.625rem 1.25rem; }
   .create .main { min-height: 2.5rem; }
 }
+/* The pages of a long list */
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-top: 0.625rem; }
+.pager .pages { align-items: center; gap: 0.25rem; margin: 0; }
+.pager .pages button { width: auto; min-width: 2.5rem; margin: 0; padding-inline: 0.5rem; }
+.pager button:disabled { color: var(--ink-soft); text-decoration: none; cursor: default; opacity: 0.6; }
+.pager .range { color: var(--ink-soft); }
+.pager select { width: auto; }
 .create .pages { margin-bottom: 0.5rem; }
 .create .field.subject-boxes { grid-template-columns: 1fr; }
 .create .check { overflow-wrap: anywhere; line-height: 1.45; }

@@ -1,5 +1,5 @@
 // The school's student list: the boxes of its form, and the table on screen and on paper.
-import { app, button, day, el, num, people, t } from '../ui/index.js';
+import { app, button, day, el, num, pager, people, t } from '../ui/index.js';
 import { latinDigits } from '../digits.js';
 import { addPlaces } from './address-lists.js';
 import { DETAIL_GROUPS, DETAILS, isPhone } from '../student-fields.js';
@@ -133,31 +133,37 @@ export function findStudents(students, text) {
 }
 
 // students: with class_name. withFamily: false for a teacher who may not see the details.
-// search: { value, onChange }, as for register().
-export function drawStudents(left, { title, students, withFamily, selected, search, tools, empty, onPick }) {
+// search: { value, onChange }, as for register(). scope: the filter, for the pages of the list.
+export function drawStudents(left, { title, students, withFamily, selected, search, scope, tools, empty, onPick }) {
   const rows = students.map((s, i) => studentRow(s, i, { withFamily, selected, onPick }));
   const count = el('span', { class: 'count' });
   const none = el('p', { class: 'empty' });
-  const filter = (value) => {
-    const found = new Set(findStudents(students, value));
-    let shown = 0;
+  let found = [];
+  const box = el('div', { class: 'student-box', tabindex: 0, role: 'region', 'aria-label': title, hidden: !rows.length }, el('table', { class: 'students' },
+    heading(SCREEN, withFamily),
+    el('tbody', {}, rows)));
+  const pages = pager({ name: 'students', scope, onPage: (from, to) => {
+    const open = new Map(found.slice(from, to).map((s, i) => [s, from + i + 1]));
     rows.forEach((row, i) => {
-      row.hidden = !found.has(students[i]);
-      if (row.hidden) return;
-      shown += 1;
-      row.children[0].textContent = rowNumber(shown); // from 01 again after a search
+      const number = open.get(students[i]);
+      row.hidden = !number;
+      if (number) row.children[0].textContent = rowNumber(number); // from 01 again after a search
     });
-    count.textContent = people(shown);
-    none.hidden = shown > 0;
+    box.scrollTop = 0;
+  } });
+  const filter = (value, isNew) => {
+    found = findStudents(students, value);
+    pages.show(found.length, isNew);
+    count.textContent = people(found.length);
+    none.hidden = found.length > 0;
     none.textContent = rows.length ? t('no_match') : empty;
   };
   left.append(
     el('div', { class: 'register-head' }, el('h2', {}, title), count),
     el('div', { class: 'tools' }, el('input', { type: 'search', 'aria-label': t('search'), placeholder: t('search'), value: search.value,
-      oninput: (e) => { search.onChange(e.target.value); filter(e.target.value); } }), tools),
-    el('div', { class: 'student-box', tabindex: 0, role: 'region', 'aria-label': title, hidden: !rows.length }, el('table', { class: 'students' },
-      heading(SCREEN, withFamily),
-      el('tbody', {}, rows))),
+      oninput: (e) => { search.onChange(e.target.value); filter(e.target.value, true); } }), tools),
+    box,
+    pages.node,
     none);
   filter(search.value);
 }

@@ -78,6 +78,7 @@ function renderTable(left, panel) {
     withFamily: shown.some((s) => s.can_manage),
     empty: t('empty_teacher'),
     search: { value: search, onChange: (value) => { search = value; } },
+    scope: filter,
     tools: [select({ id: 'class-filter', 'aria-label': t('class'), onchange: (e) => { filter = e.target.value; app.redraw(); } },
       [['all', t('all_classes')], ...classes], filter),
     own.length > 0 && button('add_student', () => pick(() => show(null, true))),

@@ -76,6 +76,7 @@ export function render(left, panel) {
     unit: counted('account'),
     empty: t('no_match'),
     search: { value: search, onChange: (value) => { search = value; } },
+    scope: filter,
     tools: [button('create_title', () => pick(() => { resetId = null; editId = null; })), select({ 'aria-label': t('create_role'), onchange: (e) => { filter = e.target.value; app.redraw(); } },
       [['', t('all_roles')], ...ROLES.map((r) => [r, t(`role_${r}`)])], filter)],
     items: users.map((u) => ({ title: u.name, note: [loginName(u.email), t(`role_${u.role}`), u.role === 'teacher' && (stageNames(u) || t('no_stage')), linkOf(u)].filter(Boolean).join(', '),
